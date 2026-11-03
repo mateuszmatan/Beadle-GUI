@@ -60,6 +60,7 @@ through running them together and deploying them.
   reaches the other two inside the project at `http://beadle-internal:8082` and `http://beadle-protech:8083`. The
   secret `beadle-services` holds `BEADLE_SERVICE_TOKEN` for all three. `deploy/docker` in Beadle-GUI runs the three
   together with Docker Compose for testing.
+- Commit messages follow standard conventional commit formatting.
 
 ## Calls between the services
 
