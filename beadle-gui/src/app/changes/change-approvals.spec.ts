@@ -45,8 +45,8 @@ describe('the approvals of a change', () => {
       ]),
     ).toEqual([
       ['Business approver', 'Business Approval', '', 'APPROVED', false],
-      ['L1 approver', 'Primary Approval', 'Olivia Bennett', 'REQUESTED', true],
-      ['L2 approver', 'Secondary Approval', 'James Carter', 'NOT_APPROVED', true],
+      ['Level 1 manager', 'Primary Approval', 'Olivia Bennett', 'REQUESTED', true],
+      ['Level 2 manager', 'Secondary Approval', 'James Carter', 'NOT_APPROVED', true],
       ['Support approver', 'Support Approval', 'Jane Smith', 'NOT_APPROVED', true],
       [
         'CTASK0020001',
@@ -192,8 +192,8 @@ describe('ChangeApprovals', () => {
     expect(text(page().querySelector('h2'))).toBe('Approvals');
     expect(rows()).toEqual([
       ['Business approverBusiness Approval', 'Not named in ProTech', 'Approved', '', ''],
-      ['L1 approverPrimary Approval', 'Olivia Bennett', 'Requested', '', 'Remind'],
-      ['L2 approverSecondary Approval', 'James Carter', 'Not Approved', '', 'Remind'],
+      ['Level 1 managerPrimary Approval', 'Olivia Bennett', 'Requested', '', 'Remind'],
+      ['Level 2 managerSecondary Approval', 'James Carter', 'Not Approved', '', 'Remind'],
       ['Support approverSupport Approval', 'Jane Smith', 'Not Approved', '', 'Remind'],
       ['Change task approvals'],
       [
@@ -214,8 +214,8 @@ describe('ChangeApprovals', () => {
         button.getAttribute('aria-label'),
       ),
     ).toEqual([
-      'Remind the approvers of L1 approver',
-      'Remind the approvers of L2 approver',
+      'Remind the approvers of Level 1 manager',
+      'Remind the approvers of Level 2 manager',
       'Remind the approvers of Support approver',
       'Remind the approvers of CTASK0020001',
     ]);
@@ -231,7 +231,7 @@ describe('ChangeApprovals', () => {
     const success = vi.spyOn(TestBed.inject(Notifier), 'success');
     await show();
 
-    buttonOf(page(), 'Remind the approvers of L1 approver').click();
+    buttonOf(page(), 'Remind the approvers of Level 1 manager').click();
     await settle();
     const request = http.expectOne('/api/changes/7/reminders');
     expect(request.request.method).toBe('POST');

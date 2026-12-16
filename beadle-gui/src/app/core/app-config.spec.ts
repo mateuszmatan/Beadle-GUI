@@ -16,6 +16,7 @@ import { routes } from '../app.routes';
 import { appConfig } from './app-config';
 import { AppTitleStrategy } from './title-strategy';
 import { HasUnsavedChanges, unsavedChangesGuard } from './unsaved-changes';
+import {CurrentUserService} from './current-user.service';
 
 @Component({ template: '' })
 class Blank {}
@@ -78,7 +79,13 @@ describe('unsavedChangesGuard', () => {
 
 describe('appConfig', () => {
   it('routes the sections, sets the title strategy, square dialogs and registers the icons', async () => {
-    TestBed.configureTestingModule({ providers: appConfig.providers });
+    const currentUserMock = {
+      load: () => Promise.resolve(),
+      hasAny: () => true
+    };
+    TestBed.configureTestingModule({
+      providers: [...appConfig.providers, {provide: CurrentUserService, useValue: currentUserMock}]}
+    );
     await TestBed.inject(ApplicationInitStatus).donePromise;
 
     expect(TestBed.inject(Router).config).toEqual(routes);

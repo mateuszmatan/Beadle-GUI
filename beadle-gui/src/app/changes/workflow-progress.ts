@@ -14,8 +14,8 @@ export interface Stage {
 export const STATE_MEANINGS: Record<ChangeState, string> = {
   DRAFT: 'Not sent for approval yet',
   BUSINESS_APPROVAL: 'Waiting for the business approver',
-  PRIMARY_APPROVAL: 'Waiting for the L1 approver',
-  SECONDARY_APPROVAL: 'Waiting for the L2 approver',
+  PRIMARY_APPROVAL: 'Waiting for the Level 1 manager',
+  SECONDARY_APPROVAL: 'Waiting for the Level 2 manager',
   SUPPORT_APPROVAL: 'Waiting for the support approver',
   CTASK_APPROVAL: 'Waiting for every change task to be approved',
   ESCALATED_APPROVAL: 'Short notice: waiting for an escalated approval',
@@ -25,8 +25,8 @@ export const STATE_MEANINGS: Record<ChangeState, string> = {
 
 const APPROVERS: Partial<Record<ChangeState, [string, keyof ChangeApprovers]>> = {
   BUSINESS_APPROVAL: ['business approver', 'businessApprover'],
-  PRIMARY_APPROVAL: ['L1 approver', 'l1Manager'],
-  SECONDARY_APPROVAL: ['L2 approver', 'l2Manager'],
+  PRIMARY_APPROVAL: ['Level 1 manager', 'l1Manager'],
+  SECONDARY_APPROVAL: ['Level 2 manager', 'l2Manager'],
   SUPPORT_APPROVAL: ['support approver', 'supportApprover'],
 };
 

@@ -43,4 +43,9 @@ public class BusinessServicePersistenceAdapter implements BusinessServiceReposit
     public void delete(long id) {
         businessServices.findById(id).ifPresent(businessServices::delete);
     }
+
+    @Override
+    public List<Long> findAllIds() {
+      return businessServices.findAllIds();
+    }
 }

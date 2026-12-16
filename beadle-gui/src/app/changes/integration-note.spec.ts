@@ -66,7 +66,7 @@ describe('unreachableText', () => {
   const proTech =
     'Beadle-ProTech cannot be reached, so no change can be created, changed or reminded in ProTech, and the changes show what Beadle stored last, until it is reachable again.';
   const internal =
-    'Beadle-Internal cannot be reached, so the Jira FixVersions, epics and stories cannot be read and no secure coding ticket can be created, until it is reachable again.';
+    'Beadle-Internal cannot be reached, so the Jira Fix Versions, epics and stories cannot be read and no secure coding ticket can be created, until it is reachable again.';
 
   it('names each service that does not answer and what cannot be done meanwhile', () => {
     expect(unreachableText(answering({}))).toBeNull();

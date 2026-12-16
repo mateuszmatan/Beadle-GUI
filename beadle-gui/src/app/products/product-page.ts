@@ -68,10 +68,6 @@ export type ProfileForm = ReturnType<typeof profileForm>;
       <header class="page-header">
         <div>
           <h1>{{ productName() }}</h1>
-          <p>
-            The product details and the change template that new ProTech changes of the product
-            start with.
-          </p>
         </div>
       </header>
       <beadle-product-admin [id]="id()" (saved)="renamed($event)" (deleted)="leave()" />
@@ -98,9 +94,8 @@ export type ProfileForm = ReturnType<typeof profileForm>;
             }
           </header>
           <p class="section-help">
-            Every new change of {{ productName() }} starts with these answers, and each answer can
-            be changed when a change is created. A field left empty is filled in when the change is
-            created, as described under the field.
+            Configure default values for new change request. User can modify any
+            pre-filled field or fill in blank ones during change creation.
           </p>
           @if (version() === null) {
             <div class="banner info" role="status">

@@ -40,10 +40,18 @@ abstract class BeadleSpecification extends Specification {
                                                      'Backout packages', 'Short description', 'Description',
                                                      'Additional comments']
 
+  static final List<String> ADMIN_RELEASE_TASK_FIELDS = ['Assignment group', 'Assigned to', 'Affected CI', 'Platform',
+                                                         'Task start', 'Application', 'Packages',
+                                                         'Backout packages', 'Short description', 'Description',
+                                                         'Additional comments']
+
     static final List<String> OTHER_TASK_FIELDS = ['Number', 'Change number', 'Assignment group', 'Assigned to', 'Approval',
                                                    'Approvers', 'Importance', 'Affected CI', 'Installation start',
                                                    'Installation end', 'Short description', 'Description',
                                                    'Additional comments']
+
+  static final List<String> ADMIN_OTHER_TASK_FIELDS = ['Assignment group', 'Assigned to', 'Importance', 'Affected CI',
+                                                       'Short description', 'Description', 'Additional comments']
 
     static final int WIDTH = 1440
     static final int HEIGHT = 1000

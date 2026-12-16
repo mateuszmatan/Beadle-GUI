@@ -20,7 +20,6 @@ class ActionHistorySpec extends BeadleSpecification {
 
         then:
         assertThat(page.locator('h1')).hasText('Action History')
-        assertThat(page.locator('.page-header .page-description')).hasText(DESCRIPTION)
         assertThat(activeMenuLink()).hasText('Action History')
         assertThat(gridHeaders()).hasText(['At', 'User', 'Action', 'Object', 'Outcome', 'Correlation'] as String[])
         assertThat(column('object')).hasText(OBJECTS as String[])
@@ -69,7 +68,7 @@ class ActionHistorySpec extends BeadleSpecification {
 
         then:
         assertThat(dialog().locator('h2')).hasText('Change created: Change CHG0031001')
-        assertThat(details('When')).hasText('15 Oct 2026, 09:00:05 in your time zone, UTC')
+        assertThat(details('When')).hasText('15 Oct 2026, 09:00:05')
         assertThat(dialog().locator('.message')).hasCount(0)
         assertThat(dialog().locator('pre')).containsText('"fixVersion": "CERT 4.1"')
 

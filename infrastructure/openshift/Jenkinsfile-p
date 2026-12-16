@@ -1,0 +1,83 @@
+def helper
+
+properties([
+    parameters([
+        string(name: 'deployVersion', defaultValue: '', description: ''),
+        string(name: 'deployEnvironment', defaultValue: '', description: '')
+    ])
+])
+
+openshift.withCluster() {
+
+    node('jenkins-agent-skopeo') {
+
+        stage('initial checks') {
+            if (deployVersion == '') {
+                currentBuild.result = 'ABORTED'
+                error('deployVersion not set')
+            } else if (deployEnvironment == '') {
+                currentBuild.result = 'ABORTED'
+                error('deployEnvironment not set')
+            }
+        }
+
+        echo "Deploying ver: $deployVersion to: $deployEnvironment region"
+
+        stage('Git checkout') {
+            checkout scm
+        }
+
+        def appName = 'beadle-gui'
+        helper = load('infrastructure/openshift/helper.groovy')
+        def openshiftDir = 'infrastructure/openshift'
+
+        def projectDeployment = "is-itss-bd-$deployEnvironment"
+        def qcDockerRepoPush = "qclnexusrp.testbbh.com:6053/${appName}"
+        def qcDockerRepoPull = "qclnexusrp.testbbh.com:4440/${appName}"
+        def prodDockerRepoPush = "njlnexusrp.bbh.com:6053/${appName}"
+        def prodDockerRepoPull = "njlnexusrp.bbh.com:4440/${appName}"
+
+        def buildTag
+        def dockerSha256Id
+
+        stage('Tag in Nexus') {
+
+            //Read image info
+            def inspectJson = helper.inspectImage("$qcDockerRepoPull:$deployVersion")
+
+            appVersion = inspectJson['Labels']['com.bbh.app.version'] ?: $deployVersion
+
+            //Deploy the image tagged '$deployEnvironment' if the label is missing
+            buildTag = inspectJson['Labels']['com.bbh.image.build'] ?: $deployEnvironment
+
+            //Get docker id to verify image stream sync before rollout
+            dockerSha256Id = inspectJson['Digest']
+
+            // Copy to PROD Nexus
+            helper.copyImage("$qcDockerRepoPull:$deployVersion", "$prodDockerRepoPush:prod")
+
+            //QC tags
+            helper.copyImage("$qcDockerRepoPull:$deployVersion", "$qcDockerRepoPush:prod")
+
+            //PROD tags
+            helper.copyImage("$prodDockerRepoPush:prod", "$prodDockerRepoPush:$buildTag")
+            helper.copyImage("$prodDockerRepoPush:prod", "$prodDockerRepoPush:$appVersion")
+            helper.copyImage("$prodDockerRepoPush:prod", "$prodDockerRepoPush:latest")
+        }
+
+        stage('Deploy') {
+            openshift.withProject(projectDeployment) {
+                dir(openshiftDir) {
+                    helper.deployImage(
+                        appName,
+                        prodDockerRepoPull,
+                        buildTag,
+                        dockerSha256Id,
+                        deployEnvironment,
+                        openshift
+                    )
+                }
+            }
+        }
+    }
+}

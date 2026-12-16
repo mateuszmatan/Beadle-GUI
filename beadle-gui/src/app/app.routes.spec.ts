@@ -13,9 +13,14 @@ import { ChangeSecureCoding } from './changes/change-secure-coding';
 import { ChangeWizard } from './changes/change-wizard';
 import { ChangesList } from './changes/changes-list';
 import { RETURN_KEY } from './core/auth';
+import {CurrentUserService} from './core/current-user.service';
 
 @Component({ template: '' })
 class Blank {}
+
+const currentUserMock = {
+  hasAny: () => true
+};
 
 const stubbed = (list: Routes): Routes =>
   list.map(({ loadComponent, canDeactivate, children, ...route }) => ({
@@ -71,7 +76,7 @@ describe('routes', () => {
     ['/admin', '/admin/products'],
     ['/unknown', '/changes'],
   ])('sends %s to %s', async (from, to) => {
-    TestBed.configureTestingModule({ providers: [provideRouter(stubbed(routes))] });
+    TestBed.configureTestingModule({ providers: [provideRouter(stubbed(routes)), {provide: CurrentUserService, useValue: currentUserMock}] });
     const router = TestBed.inject(Router);
 
     await router.navigateByUrl(from);
@@ -81,7 +86,7 @@ describe('routes', () => {
 
   it('starts on the page the browser was on before it went to sign in, once', async () => {
     sessionStorage.setItem(RETURN_KEY, '/action-history?user=Ann#top');
-    TestBed.configureTestingModule({ providers: [provideRouter(stubbed(routes))] });
+    TestBed.configureTestingModule({ providers: [provideRouter(stubbed(routes)),  {provide: CurrentUserService, useValue: currentUserMock}] });
     const router = TestBed.inject(Router);
 
     await router.navigateByUrl('/');

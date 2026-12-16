@@ -1,13 +1,8 @@
-import { AbstractControl } from '@angular/forms';
-import { Field, FieldOption, area, choice, count, find, line, mono } from '../shared/fields';
-import { HTTP_URL_ERROR } from '../shared/form-controls';
-import { APPROVAL_STATES, ProductionChange, STATES, approvalOf, labelOf } from './change-api';
-import {
-  JIRA_KEY_ERROR,
-  MAX_PRIVILEGED_USERS,
-  TIME_ERROR,
-  TemplateForm,
-} from './change-template-model';
+import {AbstractControl} from '@angular/forms';
+import {area, choice, count, Field, FieldOption, find, line, mono, optionsOf} from '../shared/fields';
+import {HTTP_URL_ERROR} from '../shared/form-controls';
+import {APPROVAL_STATES, approvalOf, JiraProject, labelOf, ProductionChange, STATES} from './change-api';
+import {JIRA_KEY_ERROR, MAX_PRIVILEGED_USERS, TemplateForm, TIME_ERROR,} from './change-template-model';
 
 export type SectionKey =
   'request' | 'jira' | 'approvals' | 'schedule' | 'planning' | 'privileged' | 'risk' | 'secure';
@@ -16,7 +11,7 @@ export interface Section {
   key: SectionKey;
   step: string;
   title: string;
-  lead: string;
+  lead?: string;
   adminLead?: string;
 }
 
@@ -32,34 +27,26 @@ export const SECTIONS: readonly Section[] = [
     key: 'request',
     step: 'Request data',
     title: 'Request details',
-    lead: 'Who asks for the change, who works on it and what it touches.',
   },
   {
     key: 'jira',
     step: 'Jira',
     title: 'Jira',
-    lead: 'Enter the FixVersion, the Jira release this change delivers, and find its epics. Then choose the epics and stories the change delivers; they provide the text of the change for ProTech.',
-    adminLead: 'The Jira project the epics and stories of a release come from.',
   },
   {
     key: 'approvals',
     step: 'Approval',
     title: 'Approval and notification',
-    lead: 'Who approves the change in ProTech, in this order.',
   },
   {
     key: 'schedule',
     step: 'Schedule',
-    title: 'Schedule',
-    lead: 'When the change is installed, validated and first used, and whether it brings downtime.',
-    adminLead:
-      'A new change is planned on the release date of its FixVersion (the Jira release it delivers) while that date is ahead, otherwise on the next day, at this start time in local time.',
+    title: 'Schedule'
   },
   {
     key: 'planning',
     step: 'Planning',
     title: 'Planning',
-    lead: 'How the change is tested, done, validated, backed out and first used.',
   },
   {
     key: 'privileged',
@@ -71,7 +58,6 @@ export const SECTIONS: readonly Section[] = [
     key: 'risk',
     step: 'Risk assessment',
     title: 'Risk assessment',
-    lead: 'How far the change reaches and how hard it is. The answers give the risk of the change.',
   },
   {
     key: 'secure',
@@ -91,10 +77,10 @@ export function changeFacts(
   change: Pick<ProductionChange, 'number' | 'state' | 'openedBy'>,
 ): Fact[] {
   return [
-    { label: 'Change number', value: change.number, placeholder: NUMBER_PENDING, mono: true },
-    { label: 'Approval', value: labelOf(APPROVAL_STATES, approvalOf(change.state)) },
-    { label: 'Opened by', value: change.openedBy },
-    { label: 'State', value: labelOf(STATES, change.state) },
+    {label: 'Change number', value: change.number, placeholder: NUMBER_PENDING, mono: true},
+    {label: 'Approval', value: labelOf(APPROVAL_STATES, approvalOf(change.state))},
+    {label: 'Opened by', value: change.openedBy},
+    {label: 'State', value: labelOf(STATES, change.state)},
   ];
 }
 
@@ -114,24 +100,26 @@ export const REQUEST_FIELDS: readonly Field[] = [
   choice('type', 'Type', []),
   line('release', 'Release', '', 6, {
     ...find('releases'),
-    hint: 'If left empty: the FixVersion, the Jira release of the change',
+    hint: 'If left empty: the Fix Version, the Jira release of the change',
   }),
   line('configurationItem', 'Affected CI', '', 6, {
-    ...find('configuration-items', { detail: 'directBusinessService' }),
+    ...find('configuration-items', {detail: 'directBusinessService'}),
     hint: 'The system the change touches, as ProTech names it',
   }),
-  mono('incident', 'Incident', '', 6, { ...find('incidents'), placeholder: 'INC0012345' }),
+  mono('incident', 'Incident', '', 6, {...find('incidents'), placeholder: 'INC0012345'}),
   line('directBusinessService', 'Direct business service', '', 6, {
     readonly: true,
     hint: 'Filled in from the Affected CI',
   }),
-  mono('problem', 'Problem', '', 6, { ...find('problems'), placeholder: 'PRB0001234' }),
+  mono('problem', 'Problem', '', 6, {...find('problems'), placeholder: 'PRB0001234'}),
 ];
 
-export const RISK = { key: 'risk', label: 'Risk', hint: 'Worked out from the risk assessment' };
+export const EXCLUDED_FROM_ADMIN_TEMPLATE = ['incident', 'problem', 'release', 'directBusinessService'];
+
+export const RISK = {key: 'risk', label: 'Risk', hint: 'Worked out from the risk assessment'};
 
 export const CLOSING_FIELDS: readonly Field[] = [
-  line('affectedClients', 'Affected clients', '', 6, find('clients', { append: true })),
+  line('affectedClients', 'Affected clients', '', 6, find('clients', {append: true})),
   area('usersAffected', 'Users affected', '', 12),
 ];
 
@@ -142,28 +130,26 @@ export const ADMIN_HINTS: Record<string, string> = {
   businessService: BUSINESS_SERVICE_HINT,
 };
 
-export const JIRA_FIELDS: readonly Field[] = [
-  mono('jiraProjectKey', 'Jira project', '', 6, { error: JIRA_KEY_ERROR }),
-];
 
 export const APPROVAL_FIELDS: readonly Field[] = [
   person('businessApprover', 'Business approver'),
-  person('l1Manager', 'L1 approver'),
-  person('l2Manager', 'L2 approver'),
-  person('supportApprover', 'Support approver'),
+  person('l1Manager', 'Level 1 manager'),
+  person('l2Manager', 'Level 2 manager'),
 ];
 
 const YES_NO: FieldOption[] = [
-  { value: false, label: 'No' },
-  { value: true, label: 'Yes' },
+  {value: false, label: 'No'},
+  {value: true, label: 'Yes'},
 ];
 
 export const DOWNTIME_FIELDS: readonly Field[] = [choice('downtime', 'Downtime', YES_NO)];
 
+export const DOWNTIME_DETAILS_FIELDS: readonly Field[] = [count('downtimeDuration', 'Downtime duration (hours)', '', 6)];
+
 export const TIMING_FIELDS: readonly Field[] = [
-  line('installationStart', 'Installation start', '', 6, { type: 'time', error: TIME_ERROR }),
-  count('installationHours', 'Installation hours', '', 6, { min: 1, max: 72 }),
-  count('validationHours', 'Validation hours', '', 6, { min: 0, max: 72 }),
+  line('installationStart', 'Installation start time', '', 6, { type: 'time', error: TIME_ERROR, labelHint: 'Combined with the Jira release date to generate full Installation Start Date' }),
+  count('installationHours', 'Installation duration (hours)', '', 6, { min: 1, max: 72, labelHint: 'Added to the Installation Start Date to calculate the Installation End Date. Installation window is the time allocated for deploying changes to Production and should not include the post-installation validation window.' }),
+  count('validationHours', 'Post-Install validation duration (hours)', '', 6, { min: 0, max: 72, labelHint: 'Added to the Post-Install Validation Start Date to calculate the Post-Install Validation End Date. Post-installation validation window starts when the installation window ends and covers the time it would take to complete the documented post-installation validation plan. The post-installation validation window should not include Sunday Health Checks, or the time allocated for monitoring the application through first use.' }),
 ];
 
 export const PLANNING_FIELDS: readonly Field[] = [
@@ -174,7 +160,7 @@ export const PLANNING_FIELDS: readonly Field[] = [
   area('firstUsePlan', 'First use plan', '', 12),
 ];
 
-const COUNTS: FieldOption[] = Array.from({ length: MAX_PRIVILEGED_USERS + 1 }, (_, n) => ({
+const COUNTS: FieldOption[] = Array.from({length: MAX_PRIVILEGED_USERS + 1}, (_, n) => ({
   value: n,
   label: n ? String(n) : 'None',
 }));
@@ -207,7 +193,7 @@ export const SECURE_FIELDS: readonly Field[] = [
 ];
 
 export const SECURE_CODING_FIELDS: readonly Field[] = [
-  mono('apoNumber', 'APO number', '', 6, { hint: 'The ID of the application in Apollo' }),
+  mono('apoNumber', 'APO number', '', 6, {hint: 'The ID of the application in Apollo'}),
   mono('implementationDate', 'Implementation date', '', 6, {
     readonly: true,
     hint: 'The day the installation starts, as MMDDYYYY',
@@ -231,31 +217,32 @@ export const SECURE_DEFAULT_FIELDS = SECURE_CODING_FIELDS.filter(
 );
 
 const GROUPS = [
-  { key: 'approvers', label: 'Approvers' },
-  { key: 'timing', label: 'Schedule defaults' },
-  { key: 'planning', label: 'Planning' },
-  { key: 'privilegedAccess', label: 'Privileged access' },
-  { key: 'riskAssessment', label: 'Risk assessment' },
-  { key: 'secureCoding', label: 'Secure coding' },
+  {key: 'approvers', label: 'Approvers'},
+  {key: 'timing', label: 'Schedule defaults'},
+  {key: 'planning', label: 'Planning'},
+  {key: 'privilegedAccess', label: 'Privileged access'},
+  {key: 'riskAssessment', label: 'Risk assessment'},
+  {key: 'secureCoding', label: 'Secure coding'},
 ];
 
 const LABELS: [string, readonly Pick<Field, 'key' | 'label'>[]][] = [
   [
     '',
     [
-      ...JIRA_FIELDS,
+      ...[],
       ...REQUEST_FIELDS,
       RISK,
       ...CLOSING_FIELDS,
       ...DOWNTIME_FIELDS,
       ...SECURE_FIELDS,
+      {key: 'jiraProjectKey', label: 'Jira project'},
       ...GROUPS,
     ],
   ],
   ['approvers.', APPROVAL_FIELDS],
   ['timing.', TIMING_FIELDS],
   ['planning.', PLANNING_FIELDS],
-  ['privilegedAccess.', [...COUNT_FIELDS, { key: 'users', label: 'Privileged accounts' }]],
+  ['privilegedAccess.', [...COUNT_FIELDS, {key: 'users', label: 'Privileged accounts'}]],
   ['privilegedAccess.users.', USER_FIELDS],
   ['riskAssessment.', RISK_FIELDS],
   ['secureCoding.', SECURE_DEFAULT_FIELDS],
@@ -285,4 +272,10 @@ const CONTROLS: Record<SectionKey, readonly string[]> = {
 
 export function sectionControls(form: TemplateForm, section: SectionKey): AbstractControl[] {
   return CONTROLS[section].map((key) => form.get(key)!);
+}
+
+export function jiraProjectsFields(projects: JiraProject []) {
+  return [
+    choice('jiraProjectKey', 'Jira project', optionsOf(projects.map(it => it.key)), '', 6, {error: JIRA_KEY_ERROR}),
+  ]
 }

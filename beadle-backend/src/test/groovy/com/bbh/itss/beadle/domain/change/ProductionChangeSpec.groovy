@@ -73,8 +73,8 @@ class ProductionChangeSpec extends Specification {
 
         then:
         [change.id(), change.number(), change.url(), change.createdAt(), change.version()] == [null] * 5
-        [change.productId(), change.productCode(), change.productName(), change.businessServiceId(),
-         change.businessServiceName(), change.openedBy()] == [1L, 'CERTSCANNER', 'CertScanner', 3L, 'Corporate Technology',
+        [change.productId(), change.productName(), change.businessServiceId(),
+         change.businessServiceName(), change.openedBy()] == [1L, 'CertScanner', 3L, 'Corporate Technology',
                                                           'Mateusz Matan']
         change.fixVersion() == FIX_VERSION
         change.schedule() == schedule()
@@ -88,7 +88,7 @@ class ProductionChangeSpec extends Specification {
         change.state().isOpen()
         change.shortDescription() == 'CertScanner CERT 4.2: Expiry alerts; Audit trail'
         change.description() == '''\
-                Production release CERT 4.2 of CertScanner (CERTSCANNER) in Corporate Technology.
+                Production release CERT 4.2 of CertScanner in Corporate Technology.
                 Installation 2026-10-10 06:00 to 10:00 UTC, post-install validation 2026-10-10 10:00 to 11:00 UTC, first usage 2026-10-12 08:00 UTC. No downtime.
 
                 Scope from Jira project CERT, FixVersion CERT 4.2:
@@ -136,7 +136,7 @@ class ProductionChangeSpec extends Specification {
                 usersAffected: 'Fund accountants', secureCodingTicket: 'SCP-1234'), epics.take(1), [])
 
         then:
-        text.startsWith('Production release R1 of CertScanner (CERTSCANNER).\n')
+        text.startsWith('Production release R1 of CertScanner.\n')
         text.contains('first usage 2026-10-12 08:00 UTC. Downtime 2026-10-10 06:00 to 08:00 UTC.\n\nScope from')
         text.contains('Scope from Jira project CERT, FixVersion R1:\nCERT-1 Expiry alerts (Done)\n\nTest summary:')
         text.contains('\nPrivileged access needed for: User 1 (adm_user1), User 2 (adm_user2).\n')
@@ -198,8 +198,8 @@ class ProductionChangeSpec extends Specification {
 
     def "a created change is a draft of its create time with its number and its link"() {
         given:
-        def drafted = draft(changeProduct(businessServiceName: null), null, FIX_VERSION, schedule(), template(),
-                epics, [], null, null)
+        def drafted = draft(changeProduct(businessServiceName: null), null, FIX_VERSION, schedule(),
+                template().withSupportApprover(null), epics, [], null, null)
 
         when:
         def created = drafted.created(CREATED).numbered('CHG0001', changeUrl('CHG0001'))
@@ -217,7 +217,8 @@ class ProductionChangeSpec extends Specification {
         created.approvals() == [new ChangeApproval(BUSINESS, 'Rebecca Lawson', NOT_APPROVED, null),
                                new ChangeApproval(L1, 'Olivia Bennett', NOT_APPROVED, null),
                                new ChangeApproval(L2, 'James Carter', NOT_APPROVED, null),
-                               new ChangeApproval(SUPPORT, 'Jane Smith', NOT_APPROVED, null)]
+                               new ChangeApproval(SUPPORT, null, NOT_APPROVED, null)]
+        drafted.template().approvers() == new Approvers('Olivia Bennett', 'James Carter', 'Rebecca Lawson', null)
     }
 
     def "a secure coding ticket is stored with the inputs it was created from and changes nothing else"() {
@@ -273,13 +274,29 @@ class ProductionChangeSpec extends Specification {
         'tasks'                            | [tasks: [issued().tasks()[0], ctask('CTASK0041002', 'Other', 'Step 2 of the CertScanner release.', OPEN)]]
     }
 
+    def "the support approver is ProTech's: an edit keeps it, a read from ProTech brings it and it is never unapplied"() {
+      given:
+      def setByProTech = template(release: FIX_VERSION,
+        approvers: new Approvers('Olivia Bennett', 'James Carter', 'Rebecca Lawson', 'Kenji Watanabe'))
+      def stored = issued(template: setByProTech)
+      def pending = issued(shortDescription: 'Requested', update: requested(NOW.minusSeconds(10), 'Custody'))
+
+      expect:
+      issued().unappliedIn(issued(template: setByProTech)) == []
+      stored.edited('Short', 'Text', schedule(), template(approvers: new Approvers('Ann Lee', null, null, null)),
+        stored.tasks(), NOW).template().approvers() == new Approvers('Ann Lee', null, null, 'Kenji Watanabe')
+      issued().synced(remote(template: setByProTech), NOW).template().approvers().supportApprover() == 'Kenji Watanabe'
+      pending.synced(remote(template: setByProTech), NOW).template().approvers().supportApprover() ==
+        'Kenji Watanabe'
+    }
+
     def "the paths are listed in their order, and the fixed template fields, task states and canceled tasks never differ"() {
         given:
         def mine = issued()
         def all = issued(shortDescription: 'S', description: 'D',
                 schedule: new ChangeSchedule(*(1..7).collect { at("2026-11-0${it}T08:00:00Z") }),
                 template: new ChangeTemplate('OTHER', 'RF', 'RB', 'DE', 'G', 'C', 'AT', EMERGENCY, 'R', 'CI', 'I',
-                        'DBS', 'P', 'High', 'A', 'UA', Approvers.NONE, true, new Timing('06:00', 1, 0), PLANNING,
+                        'DBS', 'P', 'High', 'A', 'UA', Approvers.NONE, true, null, new Timing('06:00', 1, 0), PLANNING,
                         privileged(1), RiskAssessment.DEFAULTS, 'SCT', secureCoding()),
                 tasks: [])
         def same = issued(template: template(release: FIX_VERSION, jiraProjectKey: 'OTHER', type: EMERGENCY,
@@ -581,7 +598,7 @@ class ProductionChangeSpec extends Specification {
         'the change is closed'          | ChangeState.CLOSED           | null     | null           || IllegalStateException   | 'CHG0031001 is closed in ProTech, so nobody is reminded to approve it'
         'it names a role and a task'    | PRIMARY_APPROVAL             | L1       | 'CTASK3'       || InvalidRequestException | 'Remind the approvers of either the change or one change task'
         'the role already approved'     | PRIMARY_APPROVAL             | BUSINESS | null           || IllegalStateException   | 'The business approver already approved CHG0031001'
-        'the role names nobody'         | PRIMARY_APPROVAL             | L1       | null           || IllegalStateException   | 'No L1 approver is named on CHG0031001, so ProTech has nobody to remind'
+        'the role names nobody'         | PRIMARY_APPROVAL             | L1       | null           || IllegalStateException   | 'No Level 1 manager is named on CHG0031001, so ProTech has nobody to remind'
         'ProTech holds no such role'    | PRIMARY_APPROVAL             | SUPPORT  | null           || IllegalStateException   | 'ProTech has no support approver on CHG0031001'
         'the task is not on the change' | CTASK_APPROVAL               | null     | 'CTASK9'       || InvalidRequestException | 'CTASK9 is not a change task of CHG0031001'
         'the task is canceled'          | CTASK_APPROVAL               | null     | 'CTASK2'       || IllegalStateException   | 'CTASK2 is canceled in ProTech'

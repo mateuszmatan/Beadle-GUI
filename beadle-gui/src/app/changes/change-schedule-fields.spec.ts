@@ -51,7 +51,7 @@ describe('ChangeScheduleFields', () => {
     ]);
     expect(inputOf(page(), 'Installation start').type).toBe('datetime-local');
     expect(inputOf(page(), 'Installation start').value).toBe('2099-10-20T18:00');
-    expect(inputOf(page(), 'Installation hours').step).toBe('0.5');
+    expect(inputOf(page(), 'Installation hours').step).toBe('0.25');
     expect(hint('Installation hours')).toBe('Until Tue, 20 Oct 2099, 20:00');
     expect(hint('Validation hours')).toBe('Until Tue, 20 Oct 2099, 21:00');
     expect(text(page().querySelector('.note'))).toBe(TIME_ZONE_NOTE);

@@ -24,6 +24,9 @@ import {
 import { businessService } from '../testing/fixtures';
 import { ProductionChange } from './change-api';
 import { ChangeFilters, ChangesList, changeRow, matches } from './changes-list';
+import {signal} from '@angular/core';
+import {SignedInUser} from '../core/models';
+import {CurrentUserService} from '../core/current-user.service';
 
 const zoneNote = `Times are in your time zone, ${Intl.DateTimeFormat().resolvedOptions().timeZone}.`;
 
@@ -122,8 +125,11 @@ describe('ChangesList', () => {
     } else {
       localStorage.setItem(MY_BUSINESS_SERVICE_KEY, businessServiceId);
     }
+    const currentUserMock = {
+      hasAny: () => true
+    };
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), {provide: CurrentUserService, useValue: currentUserMock}],
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(ChangesList);
@@ -178,7 +184,7 @@ describe('ChangesList', () => {
   it('asks for the business service first and remembers the one chosen', async () => {
     await open(null);
 
-    expect(text(page().querySelector('h1'))).toBe('ProTech Changes');
+    expect(text(page().querySelector('h1'))).toBe('Changes');
     expect(text(page().querySelector('.empty-state h3'))).toBe(
       'Choose your business service to see its ProTech changes',
     );
@@ -193,7 +199,7 @@ describe('ChangesList', () => {
     await settle();
 
     expect(text(page().querySelector('.empty-state h3'))).toBe(
-      'No ProTech changes for Fund Services yet',
+      'No changes for Fund Services yet',
     );
     expect(page().querySelector('.empty-state a')?.getAttribute('href')).toBe('/new-change');
     expect(text(page().querySelector('.empty-state a'))).toBe('Create change');
@@ -210,7 +216,7 @@ describe('ChangesList', () => {
     expect(gridHeaders(page())).toEqual([
       'Change number',
       'Product',
-      'FixVersion',
+      'Fix Version',
       'State',
       'Installation',
       'Short description',
@@ -234,7 +240,7 @@ describe('ChangesList', () => {
       'CHG0012345',
       'CertScanner',
       'CERT 4.2',
-      'Primary ApprovalWaiting for the L1 approver',
+      'Primary ApprovalWaiting for the Level 1 manager',
       expect.stringContaining('10 Oct 2026'),
       'CertScanner CERT 4.2: Expiry alerts',
       '1',
@@ -253,7 +259,7 @@ describe('ChangesList', () => {
     expect(text(page().querySelector('.list h2'))).toBe('Changes of Corporate Technology');
     expect(text(page().querySelector('.zone'))).toBe(
       'Select a change to see where it is in its workflow and what it needs next. ' +
-        `FixVersion is the Jira release the change delivers. ${zoneNote}`,
+        `Fix Version is the Jira release the change delivers. ${zoneNote}`,
     );
     expect(text(page().querySelector('beadle-integration-note'))).not.toContain(
       'Jira is not connected',
@@ -282,9 +288,9 @@ describe('ChangesList', () => {
     expect(text(page().querySelector('.beadle-grid-empty'))).toBe('No change matches the filters.');
     await filter('change', '');
     await state('All');
-    await filter('FixVersion', '4.3');
+    await filter('Fix Version', '4.3');
     expect(shownNumbers()).toEqual(['CHG0012347']);
-    await filter('FixVersion', '');
+    await filter('Fix Version', '');
     await filter('installation', 'nov');
     expect(shownNumbers()).toEqual(['CHG0012347']);
     await filter('installation', '');
@@ -376,9 +382,12 @@ describe('ChangesList', () => {
   });
 
   it('says why the changes or the business services could not be loaded', async () => {
+    const currentUserMock = {
+      hasAny: () => true
+    };
     localStorage.setItem(MY_BUSINESS_SERVICE_KEY, '3');
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), {provide: CurrentUserService, useValue: currentUserMock}],
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(ChangesList);

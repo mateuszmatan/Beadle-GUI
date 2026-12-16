@@ -22,6 +22,7 @@ import { provideDialogs } from '../ui/dialog';
 import { authInterceptor } from './auth';
 import { routes } from '../app.routes';
 import { AppTitleStrategy } from './title-strategy';
+import {CurrentUserService} from './current-user.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -36,5 +37,6 @@ export const appConfig: ApplicationConfig = {
     provideAngularSvgIcon(),
     provideDialogs(),
     provideAppInitializer(() => registerIcons(inject(SvgIconRegistryService))),
+    provideAppInitializer(() => inject(CurrentUserService).load()),
   ],
 };

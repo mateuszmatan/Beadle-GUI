@@ -14,25 +14,21 @@ class SignedInUserServiceSpec extends Specification {
         SignedInUserPort port = Stub() {
             name() >> 'Ann Lee'
             email() >> Optional.of('ann.lee@bbh.com')
+            roles() >> []
         }
 
         expect:
-        new SignedInUserService(port).signedInUser() == new SignedInUser('Ann Lee', 'ann.lee@bbh.com')
+        new SignedInUserService(port).signedInUser() == new SignedInUser('Ann Lee', 'ann.lee@bbh.com', [])
         new SignedInUserService({ -> 'Mateusz Matan' } as SignedInUserPort).signedInUser() ==
-                new SignedInUser('Mateusz Matan', null)
+                new SignedInUser('Mateusz Matan', null,  [])
     }
 
-    def "signing #inOrOut answers the signed-in user, whose name is the key of the row"() {
+    def "signing in answers the signed-in user, whose name is the key of the row"() {
         when:
-        def user = signing(new SignedInUserService({ -> 'Mateusz Matan' } as SignedInUserPort))
+        def user = new SignedInUserService({ -> 'Mateusz Matan' } as SignedInUserPort).signIn()
 
         then:
-        user == new SignedInUser('Mateusz Matan', null)
+        user == new SignedInUser('Mateusz Matan', null, [])
         user.auditedObject() == ActionObject.keyed(USER, 'Mateusz Matan')
-
-        where:
-        inOrOut | signing
-        'in'    | { SignedInUserService users -> users.signIn() }
-        'out'   | { SignedInUserService users -> users.signOut() }
     }
 }

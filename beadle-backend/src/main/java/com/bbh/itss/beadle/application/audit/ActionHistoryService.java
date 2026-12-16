@@ -6,6 +6,7 @@ import com.bbh.itss.beadle.application.UseCase;
 import com.bbh.itss.beadle.application.audit.port.in.ActionHistoryUseCase;
 import com.bbh.itss.beadle.application.audit.port.out.ActionHistoryPort;
 import com.bbh.itss.beadle.application.audit.port.out.ObjectKeyPort;
+import com.bbh.itss.beadle.application.user.IsAdminOrAudit;
 import com.bbh.itss.beadle.application.user.port.out.SignedInUserPort;
 import com.bbh.itss.beadle.domain.audit.Action;
 import com.bbh.itss.beadle.domain.audit.ActionHistoryPage;
@@ -43,18 +44,21 @@ public class ActionHistoryService implements ActionHistoryUseCase {
 
     @Override
     @ReadOnly
+    @IsAdminOrAudit
     public ActionHistoryPage find(ActionHistoryQuery query) {
         return history.find(query);
     }
 
     @Override
     @ReadOnly
+    @IsAdminOrAudit
     public List<String> users() {
         return history.users();
     }
 
     @Override
     @ReadOnly
+    @IsAdminOrAudit
     public List<Action> actions() {
         return history.actions();
     }

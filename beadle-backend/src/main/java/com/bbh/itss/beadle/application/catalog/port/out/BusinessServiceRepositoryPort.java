@@ -16,4 +16,6 @@ public interface BusinessServiceRepositoryPort {
     BusinessService save(BusinessService businessService);
 
     void delete(long id);
+
+    List<Long> findAllIds();
 }

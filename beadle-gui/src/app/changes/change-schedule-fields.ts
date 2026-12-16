@@ -14,7 +14,7 @@ const hours = (key: string, label: string, end: Date | null): Field =>
   count(key, label, '', 6, {
     min: 0,
     max: MAX_HOURS,
-    step: 0.5,
+    step: 0.25,
     hint: end ? `until ${momentText(end)}` : '',
   });
 

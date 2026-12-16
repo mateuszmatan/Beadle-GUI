@@ -1,0 +1,139 @@
+library identifier: 'fas-jenkins-pipeline-shared@main',
+retriever: modernSCM([
+    $class              : 'GitSCMSource',
+    credentialsId       : 'ocsbitbucket',
+    remote              : 'http://rdtools.testbbh.com:7990/scm/fmtt/fas-jenkins-pipeline-shared.git'
+])
+
+pipeline {
+    agent {
+        label 'starbuild.testbbh.com'
+    }
+
+    options {
+        disableConcurrentBuilds()
+    }
+
+    parameters {
+        booleanParam(
+            name: 'DEPLOY_TO_RD',
+            defaultValue: false,
+            description: 'Trigger deployment to RD region'
+        )
+        booleanParam(
+            name: 'RUN_TESTS',
+            defaultValue: false,
+            description: 'off for now, so that a build reaches the environment'
+        )
+        booleanParam(
+            name: 'SKIP_BROWSER_TESTS',
+            defaultValue: true,
+            description: 'Skip the tests that run in Chromium because the runner has no browser'
+        )
+    }
+
+    environment {
+        NODE_HOME = '/opt/apps/jenkins/node-v22.17.1-linux-x64/'
+        JAVA_HOME = '/usr/lib/jvm/java-21-openjdk/'
+        PATH = "${JAVA_HOME}/bin:${NODE_HOME}/bin:${env.PATH}"
+    }
+
+    stages {
+        stage('Build') {
+            steps {
+                script {
+                    fullstackPipeline.build()
+                }
+            }
+        }
+
+        stage('Test') {
+            when {
+                expression { params.RUN_TESTS }
+            }
+            stages {
+                stage('Backend Tests') {
+                    steps {
+                        script {
+                            pipelineHelper.gradlew(':beadle-backend:check')
+                        }
+                    }
+                }
+
+                stage('UI Unit Tests') {
+                    steps {
+                        script {
+                            fullstackPipeline.testFrontend()
+                        }
+                    }
+                }
+
+                stage('UI Browser Tests') {
+                    when {
+                        expression { !params.SKIP_BROWSER_TESTS }
+                    }
+                    steps {
+                        script {
+                            pipelineHelper.gradlew(':beadle-gui:smokeTest :beadle-gui:regressionTest')
+                        }
+                    }
+                }
+            }
+            post {
+                always {
+                    junit(testResults: '**/build/test-results/**/*.xml', allowEmptyResults: true)
+                }
+            }
+        }
+
+        stage('Publish') {
+            when {
+                anyOf {
+                    branch 'develop'
+                    expression { params.DEPLOY_TO_RD }
+                }
+            }
+
+            steps {
+                script {
+                    fullstackPipeline.publish([
+                        metadataFileName            : 'metadata.json',
+                        buildOutputDir              : 'dist',
+                        packaging                   : 'jar',
+                        snapshotXmlPath             : 'beadle-backend/build/tmp/publishApplicationPublicationToBbhNexusRepository/snapshot-maven-metadata.xml'
+                    ])
+                }
+            }
+        }
+
+        stage('Deploy') {
+            when {
+                anyOf {
+                    branch 'develop'
+                    expression { params.DEPLOY_TO_RD }
+                }
+            }
+
+            steps {
+                script {
+                    // Defensive check for "Restart from Stage" scenarios where Publish outputs are unavailable.
+                    Map publishOutput = backendPipeline.ensurePublishStageOutput([
+                        metadataFileName            : 'metadata.json',
+                        buildOutputDir              : 'dist',
+                        packaging                   : 'jar',
+                        snapshotXmlPath             : 'beadle-backend/build/tmp/publishApplicationPublicationToBbhNexusRepository/snapshot-maven-metadata.xml'
+                    ])
+
+                    backendPipeline.triggerDeploy([
+                        remoteJenkinsName           : 'Jenkins-is-fnda-cicd-token',
+                        remoteDeployJobName         : 'FA/Beadle/beadle-gui-deploy',
+                        remoteDeployJobToken        : 'BEADLEGUI',
+                        artifactUrl                 : publishOutput.artifactUrl,
+                        appName                     : publishOutput.appName,
+                        appVersion                  : publishOutput.appVersion
+                    ])
+                }
+            }
+        }
+    }
+}

@@ -5,9 +5,6 @@ import com.microsoft.playwright.Locator
 
 import java.util.function.BooleanSupplier
 
-import static com.bbh.itss.beadle.frontend.support.ChangeStubs.CERT_TASKS
-import static com.bbh.itss.beadle.frontend.support.ChangeStubs.CERT_TEMPLATE
-import static com.bbh.itss.beadle.frontend.support.ChangeStubs.details
 import static com.bbh.itss.beadle.frontend.support.BeadleStubApi.SIGNED_IN_USER
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
 import static java.time.LocalDate.now
@@ -21,9 +18,7 @@ class ChangesSpec extends BeadleSpecification {
         page.waitForURL('**/changes')
 
         then:
-        assertThat(page.locator('h1')).hasText('ProTech Changes')
-        assertThat(page.locator('.page-header .page-description'))
-                .hasText('The ProTech changes of your business service and where each one is in its approval workflow. A change is read again from ProTech when you open it.')
+        assertThat(page.locator('h1')).hasText('Changes')
         assertThat(page.locator('.empty-state h3')).hasText('Choose your business service to see its ProTech changes')
         api.requests('GET', '/api/changes').isEmpty()
 
@@ -34,10 +29,10 @@ class ChangesSpec extends BeadleSpecification {
         assertThat(numbers()).hasText(['CHG0031001', 'CHG0030995', 'CHG0030990'] as String[])
         awaitRequest('GET', '/api/changes').params() == [businessServiceId: '3']
         assertThat(gridHeaders())
-                .hasText(['Change number', 'Product', 'FixVersion', 'State', 'Installation', 'Short description', 'Change tasks', 'Created', ''] as String[])
+                .hasText(['Change number', 'Product', 'Fix Version', 'State', 'Installation', 'Short description', 'Change tasks', 'Created', ''] as String[])
         assertThat(column('state').locator('.chip')).hasText(['Secondary Approval', 'In Progress', 'Closed'] as String[])
         assertThat(column('state').locator('.meaning'))
-                .hasText(['Waiting for the L2 approver', 'All change tasks approved; installs in its window', 'Completed'] as String[])
+                .hasText(['Waiting for the Level 2 manager', 'All change tasks approved; installs in its window', 'Completed'] as String[])
         assertThat(column('tasks')).hasText(['2', '2', '2'] as String[])
         assertThat(page.locator('.list .shown')).hasText('3 of 3 changes')
         assertThat(link('Edit CHG0031001', true)).hasAttribute('href', '/changes/4/edit')
@@ -56,7 +51,7 @@ class ChangesSpec extends BeadleSpecification {
         choose(page.locator('.toolbar'), 'Your business service', 'AI Lab')
 
         then:
-        assertThat(page.locator('.empty-state h3')).hasText('No ProTech changes for AI Lab yet')
+        assertThat(page.locator('.empty-state h3')).hasText('No changes for AI Lab yet')
         assertThat(link('Create change', true)).hasCount(2)
 
         when:
@@ -115,7 +110,7 @@ class ChangesSpec extends BeadleSpecification {
         assertThat(page.locator('.secure-coding-missing span').first())
                 .hasText('CHG0031001 has no secure coding ticket yet. Create it in CyberTrack, the Jira project SCP.')
         assertThat(link('Create secure coding ticket', true)).hasAttribute('href', '/changes/4/secure-coding')
-        assertThat(page.locator('.now')).hasText('Secondary Approval. Waiting for the L2 approver, James Carter, to approve the change in ProTech.')
+        assertThat(page.locator('.now')).hasText('Secondary Approval. Waiting for the Level 2 manager, James Carter, to approve the change in ProTech.')
         assertThat(link('Edit change', true)).hasAttribute('href', '/changes/4/edit')
         awaitRequest('GET', '/api/changes/4')
 
@@ -157,7 +152,7 @@ class ChangesSpec extends BeadleSpecification {
         then:
         assertThat(page.locator('beadle-change-approvals .hint')).hasText('Only Corporate Technology can remind its approvers')
         assertThat(button('Remind everyone who has not approved', true)).isDisabled()
-        assertThat(button('Remind the approvers of L2 approver', true)).isDisabled()
+        assertThat(button('Remind the approvers of Level 2 manager', true)).isDisabled()
 
         when:
         open('/changes')
@@ -166,7 +161,7 @@ class ChangesSpec extends BeadleSpecification {
 
         then:
         assertThat(page.locator('h2')).hasText(['Where the change is', 'Approvals', 'The change at a glance', 'Change tasks'] as String[])
-        assertThat(approvalRows().locator('th .name')).hasText(['Business approver', 'L1 approver', 'L2 approver', 'Support approver',
+        assertThat(approvalRows().locator('th .name')).hasText(['Business approver', 'Level 1 manager', 'Level 2 manager', 'Support approver',
                                                               'CTASK0310011', 'CTASK0310012'] as String[])
         assertThat(approvalRows().locator('td:nth-child(2)')).hasText(['Grace Turner', 'Olivia Bennett', 'James Carter', 'Jane Smith',
                                                                      'Rebecca Lawson, Thomas Ashby',
@@ -174,11 +169,11 @@ class ChangesSpec extends BeadleSpecification {
         assertThat(approvalRows().locator('.chip')).hasText(['Approved', 'Approved', 'Requested', 'Not Approved', 'Not Approved',
                                                            'Not Approved'] as String[])
         assertThat(page.locator('beadle-change-approvals button.remind')).hasCount(4)
-        assertThat(button('Remind the approvers of L1 approver', true)).hasCount(0)
+        assertThat(button('Remind the approvers of Level 1 manager', true)).hasCount(0)
         assertThat(page.locator('beadle-change-approvals .hint')).hasCount(0)
 
         when:
-        button('Remind the approvers of L2 approver', true).click()
+        button('Remind the approvers of Level 2 manager', true).click()
 
         then:
         awaitRequest('POST', '/api/changes/4/reminders').json() == [businessServiceId: 3, approval: 'L2']
@@ -251,7 +246,7 @@ class ChangesSpec extends BeadleSpecification {
                                'Post-install validation start': "${date}T19:00", 'Validation hours': '1',
                                'First use'                    : "${date}T20:00"])
         assertThat(selected(schedule(), 'Downtime')).hasText('No')
-        hasValues(fields(), ['L1 approver': 'Olivia Bennett'])
+        hasValues(fields(), ['Level 1 manager': 'Olivia Bennett'])
         assertThat(input(fields(), 'Jira project')).hasCount(0)
         hasTaskNumbers('CTASK0310011', 'CTASK0310012')
         assertThat(taskRows().locator('.kind')).hasText(['Release Management', 'Change task'] as String[])
@@ -306,7 +301,8 @@ class ChangesSpec extends BeadleSpecification {
             template == CERT_TEMPLATE + [release       : 'CERT 4.1', requestedFor: SIGNED_IN_USER, requestedBy: SIGNED_IN_USER,
                                          assignedTo    : SIGNED_IN_USER, businessService: 'Corporate Technology', risk: null,
                                          assignmentGroup: 'Certificate Services', incident: 'INC0105126', downtime: true,
-                                         riskAssessment: (CERT_TEMPLATE.riskAssessment as Map) + [businessImpact: 'High']]
+                                         riskAssessment: (CERT_TEMPLATE.riskAssessment as Map) + [businessImpact: 'High'],
+                                         approvers     : (CERT_TEMPLATE.approvers as Map).subMap('businessApprover', 'l1Manager', 'l2Manager')]
             tasks == [[number : 'CTASK0310011', start: "${date}T17:30:00.000Z".toString(),
                        details: CERT_TASKS[0] + [configurationItem: 'CertScanner', platform: 'Distributed',
                                                  packages         : 'certscanner-4.1.0.jar', backoutPackages: 'certscanner-4.0.3.jar']],

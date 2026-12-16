@@ -10,16 +10,13 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 class BeadleSmokeSpec extends BeadleSpecification {
 
     static final List<Map<String, String>> SECTIONS = [
-            [label      : 'Changes', heading: 'ProTech Changes', path: '/changes',
-             description: 'The ProTech changes of your business service and where each one is in its approval workflow. A change is read again from ProTech when you open it.'],
-            [label      : 'New Change', heading: 'New ProTech Change', path: '/new-change',
-             description: 'Create a ProTech change for a production release in guided steps. The product\'s change template fills in the answers and Jira provides the scope.'],
-            [label      : 'Admin', heading: 'Beadle Admin', path: '/admin/products',
-             description: 'Business services, products and each product\'s change template: the answers every new change of the product starts with.'],
-            [label      : 'Action History', heading: 'Action History', path: '/action-history',
-             description: 'What people did in Beadle and what Beadle-ProTech and Beadle-Internal reported back, newest first, with the request and the outcome of every action.']]
+            [label      : 'Changes', heading: 'Changes', path: '/changes'],
+            [label      : 'New Change', heading: 'New Change', path: '/new-change',
+             description: 'Create a new change in guided steps. Some fields are pre-filled based on the selected product template. Review default values, adjust anything if needed, and complete any missing fields.'],
+            [label      : 'Admin', heading: 'Beadle Admin', path: '/admin/products'],
+            [label      : 'Action History', heading: 'Action History', path: '/action-history']]
 
-    static final Map<String, String> ADMIN_TABS = ['Business services': '/admin/business-services', Products: '/admin/products']
+    static final Map<String, String> ADMIN_TABS = ['Business services': '/admin/business-services', 'Product templates': '/admin/products']
 
     static final String CORPORATE_TECHNOLOGY = "localStorage.setItem('beadle.business-service', '3')"
 
@@ -31,9 +28,9 @@ class BeadleSmokeSpec extends BeadleSpecification {
         assertThat(page.locator('header .brand-name')).hasText('BBH Beadle')
         assertThat(menuLinks()).hasText(MENU as String[])
         assertThat(page.locator('header .account .user-name')).isVisible()
-        assertThat(buttonIn(page.locator('header .account'), 'Sign out')).isVisible()
         assertThat(activeMenuLink()).hasText('Admin')
-        SECTIONS.every { section -> !page.locator('header.topbar').textContent().contains(section.description) }
+        SECTIONS.every { section ->
+            !section.description || !page.locator('header.topbar').textContent().contains(section.description) }
         assertThat(page.locator('footer')).containsText('BBH 2026')
         ownErrors().isEmpty()
     }
@@ -47,7 +44,9 @@ class BeadleSmokeSpec extends BeadleSpecification {
             menuLink(section.label).click()
             page.waitForURL("**${section.path}")
             assertThat(page.locator('h1')).hasText(section.heading)
-            assertThat(page.locator('.page-header .page-description')).hasText(section.description)
+            if(section.description) {
+                assertThat(page.locator('.page-header .page-description')).hasText(section.description)
+            }
             true
         }
         ownErrors().isEmpty()
@@ -55,7 +54,7 @@ class BeadleSmokeSpec extends BeadleSpecification {
 
     def "the short addresses lead to their pages"() {
         expect:
-        [['/', 'ProTech Changes'], ['/admin', 'Beadle Admin'], ['/changes/new', 'New ProTech Change']].every { path, heading ->
+        [['/', 'Changes'], ['/admin', 'Beadle Admin'], ['/changes/new', 'New Change']].every { path, heading ->
             open(path)
             assertThat(page.locator('h1').first()).hasText(heading)
             true
@@ -87,9 +86,9 @@ class BeadleSmokeSpec extends BeadleSpecification {
         page.addInitScript(CORPORATE_TECHNOLOGY)
 
         expect:
-        [['/admin/products/1', 'CertScanner', 20],
+        [['/admin/products/1', 'CertScanner', 16],
          ['/changes/4', 'CHG0031001', 0],
-         ['/changes/4/edit', 'Edit CHG0031001', 20]].every { String path, String heading, int lookups ->
+         ['/changes/4/edit', 'Edit CHG0031001', 19]].every { String path, String heading, int lookups ->
             open(path)
             assertThat(page.locator('h1').first()).containsText(heading)
             assertThat(page.locator('button.lookup svg-icon')).hasCount(lookups)
@@ -164,6 +163,6 @@ class BeadleSmokeSpec extends BeadleSpecification {
 
         then:
         page.waitForURL('**/changes')
-        assertThat(page.locator('h1')).hasText('ProTech Changes')
+        assertThat(page.locator('h1')).hasText('Changes')
     }
 }

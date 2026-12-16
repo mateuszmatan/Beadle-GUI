@@ -8,6 +8,7 @@ import jakarta.persistence.Embeddable;
 import jakarta.persistence.Enumerated;
 import org.hibernate.annotations.EmbeddedColumnNaming;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static com.bbh.itss.beadle.adapter.RecordMapper.map;
@@ -23,15 +24,12 @@ public record ChangeTemplateEmbeddable(
         String category,
         String assignedTo,
         @Enumerated(STRING) @Column(name = "CHANGE_TYPE") ChangeTemplate.Type type,
-        @Column(name = "RELEASE_NAME") String release,
         String configurationItem,
-        @Column(name = "INCIDENT_NUMBER") String incident,
-        String directBusinessService,
-        @Column(name = "PROBLEM_NUMBER") String problem,
         String affectedClients,
         String usersAffected,
         ApproversEmbeddable approvers,
         Boolean downtime,
+        @Column(name = "DOWNTIME_DURATION", precision = 5, scale = 2) BigDecimal downtimeDuration,
         @EmbeddedColumnNaming("TIMING_%s") TimingEmbeddable timing,
         PlanningEmbeddable planning,
         PrivilegedAccessEmbeddable privilegedAccess,
@@ -58,8 +56,7 @@ public record ChangeTemplateEmbeddable(
 
     @Embeddable
     public record ApproversEmbeddable(@Column(name = "L1_MANAGER") String l1Manager,
-                                      @Column(name = "L2_MANAGER") String l2Manager, String businessApprover,
-                                      String supportApprover) {
+                                      @Column(name = "L2_MANAGER") String l2Manager, String businessApprover) {
     }
 
     @Embeddable

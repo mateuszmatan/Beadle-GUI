@@ -24,14 +24,14 @@ class BeadlePerformanceSpec extends BeadleSpecification {
     def "the key calls answer within their limit at the 95th percentile on the demo catalogue"() {
         given: 'two changes created for each product of Corporate Technology'
         def requests = api.get('/api/products').json.findAll { it.businessServiceId == 3 }.collect { changeOf(it) }
-        def created = requests.collectMany { request -> (1..2).collect { api.post('/api/changes', request) } }
+        def created = requests.collectMany { request -> (1..2).collect { api.post('/api/changes', request, token) } }
         assert created && created.every { it.status == 201 }: created
         def first = created[0].json.id
 
         when:
         def stats = [measure('GET /api/changes?businessServiceId=3') { api.get('/api/changes?businessServiceId=3') },
                      measure("GET /api/changes/$first") { api.get("/api/changes/$first") },
-                     measure('POST /api/changes/preview') { api.post('/api/changes/preview', requests[0]) },
+                     measure('POST /api/changes/preview') { api.post('/api/changes/preview', requests[0], token) },
                      measure('GET /api/action-history?size=50') { api.get('/api/action-history?size=50') }]
 
         then:

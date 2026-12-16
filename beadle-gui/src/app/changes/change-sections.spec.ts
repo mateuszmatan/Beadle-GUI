@@ -9,8 +9,8 @@ describe('change sections', () => {
     expect(templateLabel('risk')).toBe('Risk');
     expect(templateLabel('description')).toBeNull();
     expect(templateLabel('secureCodingTicket')).toBe('Secure coding ticket number');
-    expect(templateLabel('approvers.l2Manager')).toBe('L2 approver');
-    expect(templateLabel('timing.installationStart')).toBe('Installation start');
+    expect(templateLabel('approvers.l2Manager')).toBe('Level 2 manager');
+    expect(templateLabel('timing.installationStart')).toBe('Installation start time');
     expect(templateLabel('privilegedAccess.users')).toBe('Privileged accounts');
     expect(templateLabel('privilegedAccess.users[2].user')).toBe('Person');
     expect(templateLabel('privilegedAccess.users[2].account')).toBe('Privileged access');

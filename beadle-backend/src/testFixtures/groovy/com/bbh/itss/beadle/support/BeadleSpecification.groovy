@@ -17,9 +17,9 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
  */
 @SpringBootTest(webEnvironment = RANDOM_PORT, properties = [
         'spring.datasource.url=jdbc:h2:mem:beadle;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000',
-        'beadle.demo-data=false',
+        'beadle.demo-data=false', 'auth2.noAuth=true', '--auth2.endpoints.mock-user.enabled=true', '--auth2.properties.userProfile.webId=a123456',
         'beadle.services.token=' + BeadleSpecification.SERVICE_TOKEN,
-        'beadle.services.internal.url=${beadle.stand-in.url}',
+        'beadle.services.internal.url=${beadle.stand-in.url}', '--auth2.properties.userProfile.productPermissions=BEADLE_ADMIN',
         'beadle.services.protech.url=${beadle.stand-in.url}'])
 abstract class BeadleSpecification extends Specification {
 
@@ -27,6 +27,13 @@ abstract class BeadleSpecification extends Specification {
     static final StandInServices SERVICES = StandInServices.SHARED
 
     private static final AtomicInteger SEQUENCE = new AtomicInteger()
+
+    String token;
+
+    def setup() {
+      api.get('/api/me')
+      token = api.cookies.cookieStore.cookies.find{it.name=="XSRF-TOKEN"}?.value
+    }
 
     @Value('${local.server.port}')
     int port
@@ -43,12 +50,12 @@ abstract class BeadleSpecification extends Specification {
     }
 
     static Map product(Map overrides = [:]) {
-        [code: 'CERT', name: 'CertScanner', businessServiceId: 3, ownerTeam: 'Technology Architecture',
+        [name: 'CertScanner', businessServiceId: 3, ownerTeam: 'Technology Architecture',
          contactEmail: 'ta-team@bbh.com'] + overrides
     }
 
     Map createProduct(Map product) {
-        def response = api.post('/api/products', product)
+        def response = api.post('/api/products', product, token)
         assert response.status == 201: response
         response.json as Map
     }

@@ -1,18 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   Observable,
-  catchError,
-  debounceTime,
-  distinctUntilChanged,
-  filter,
   finalize,
-  map,
-  of,
-  switchMap,
+
 } from 'rxjs';
 import { errorMessage, fieldProblems } from '../core/errors';
 import { applyFieldProblems, filled, max, optional, text } from '../shared/form-controls';
@@ -20,7 +13,7 @@ import { errorText } from '../shared/form-errors';
 import { DIALOG } from '../ui/dialog';
 import { FORM_FIELD } from '../ui/form-field';
 import { ProductsApi } from '../core/api';
-import { BusinessService, PRODUCT_CODE, Product } from '../core/models';
+import { BusinessService, Product } from '../core/models';
 
 export interface ProductDialogData {
   businessServices: readonly BusinessService[];
@@ -39,37 +32,17 @@ const CODE_HELP = "2 to 50 characters: a letter first, then A-Z, 0-9, '-' or '_'
   template: `
     <div class="modal-header">
       <h2 beadleDialogTitle>
-        {{ product ? 'Edit details of ' + product.name : 'Add product' }}
+        {{ product ? 'Edit details of ' + product.name : 'Add product template' }}
       </h2>
     </div>
     <form [formGroup]="form" (ngSubmit)="save()" novalidate>
       <div class="modal-body">
-        <p class="intro">
-          @if (product) {
-            Its product code, <span class="mono">{{ product.code }}</span
-            >, stays as it is.
-          } @else {
-            Its page opens next, where you fill in its change template.
-          }
-          Fields marked * are required.
-        </p>
         <div class="fields">
           <beadle-form-field>
-            <beadle-label>Product name</beadle-label>
+            <beadle-label>Product template name</beadle-label>
             <input beadleInput formControlName="name" autocomplete="off" required />
             <beadle-error>{{ errorText(form.controls.name) }}</beadle-error>
           </beadle-form-field>
-          @if (!product) {
-            <beadle-form-field>
-              <beadle-label>Product code</beadle-label>
-              <input beadleInput class="mono" formControlName="code" autocomplete="off" required />
-              <beadle-hint
-                >A short unique name used in reports, for example PAYHUB. Suggested from the product
-                name.</beadle-hint
-              >
-              <beadle-error>{{ errorText(form.controls.code, codeHelp) }}</beadle-error>
-            </beadle-form-field>
-          }
           <beadle-form-field>
             <beadle-label>Business service</beadle-label>
             <select beadleInput formControlName="businessServiceId" required>
@@ -99,7 +72,7 @@ const CODE_HELP = "2 to 50 characters: a letter first, then A-Z, 0-9, '-' or '_'
       <div class="modal-footer">
         <button type="button" class="btn btn-link" beadleDialogClose>Cancel</button>
         <button type="submit" class="btn btn-primary" [disabled]="saving()">
-          {{ product ? 'Save details' : 'Add product' }}
+          {{ product ? 'Save details' : 'Add product template' }}
         </button>
       </div>
     </form>
@@ -145,7 +118,7 @@ export class ProductDialog {
 
   protected readonly form = new FormGroup({
     name: text(this.product?.name, filled, max(200)),
-    code: text('', filled, Validators.pattern(PRODUCT_CODE)),
+    //code: text('', filled, Validators.pattern(PRODUCT_CODE)),
     businessServiceId: new FormControl<number | null>(
       this.data.businessServices.find(
         (businessService) =>
@@ -156,36 +129,6 @@ export class ProductDialog {
     ownerTeam: text(this.product?.ownerTeam, max(200)),
     contactEmail: text(this.product?.contactEmail, Validators.email, max(320)),
   });
-
-  private suggested = '';
-
-  constructor() {
-    const { name, code } = this.form.controls;
-    if (this.product) {
-      code.disable();
-      return;
-    }
-    code.valueChanges.pipe(takeUntilDestroyed()).subscribe((value) => {
-      if (value !== value.toUpperCase()) {
-        code.setValue(value.toUpperCase(), { emitEvent: false });
-      }
-    });
-    name.valueChanges
-      .pipe(
-        map((value) => value.trim()),
-        debounceTime(300),
-        distinctUntilChanged(),
-        filter((value) => value !== '' && code.value === this.suggested),
-        switchMap((value) => this.api.suggestCode(value).pipe(catchError(() => of('')))),
-        takeUntilDestroyed(),
-      )
-      .subscribe((suggestion) => {
-        if (suggestion && code.value === this.suggested) {
-          this.suggested = suggestion;
-          code.setValue(suggestion);
-        }
-      });
-  }
 
   protected save(): void {
     this.form.markAllAsTouched();
@@ -203,8 +146,8 @@ export class ProductDialog {
     this.saving.set(true);
     this.error.set(null);
     const request: Observable<Product> = product
-      ? this.api.update(product.id, { ...details, code: null, version: product.version })
-      : this.api.create({ ...details, code: value.code, version: null });
+      ? this.api.update(product.id, { ...details, version: product.version })
+      : this.api.create({ ...details, version: null });
     request.pipe(finalize(() => this.saving.set(false))).subscribe({
       next: (saved) => this.dialogRef.close(saved),
       error: (error) => this.failed(error),

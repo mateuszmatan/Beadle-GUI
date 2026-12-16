@@ -8,8 +8,6 @@ import java.util.Optional;
 
 public interface ProductJpaRepository extends JpaRepository<ProductEntity, Long> {
 
-    Optional<ProductEntity> findByCodeIgnoreCase(String code);
-
     Optional<ProductEntity> findByNameIgnoreCase(String name);
 
     @Query("select p.businessServiceId, count(p) from ProductEntity p where p.businessServiceId is not null"

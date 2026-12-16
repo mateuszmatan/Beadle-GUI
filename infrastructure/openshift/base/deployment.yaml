@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: beadle-gui
+  name: beadle-gui
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: beadle-gui
+  template:
+    metadata:
+      labels:
+        app: beadle-gui
+    spec:
+      containers:
+        - name: beadle-gui
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8081
+              name: http
+              protocol: TCP
+          resources:
+            requests:
+              memory: 768Mi
+              cpu: 250m
+            limits:
+              memory: 1Gi
+              cpu: 1
+          env:
+            - name: TZ
+              value: 'America/New_York'
+            - name: JAVA_TOOL_OPTIONS
+              value: >
+                -XX:InitialRAMPercentage=50.0
+                -XX:MaxRAMPercentage=70.0
+                -XX:+ExitOnOutOfMemoryError
+          envFrom:
+            - configMapRef:
+                name: beadle-gui
+                optional: true
+            - secretRef:
+                name: beadle-common
+                optional: true
+          readinessProbe:
+            httpGet:
+              path: actuator/health
+              port: 8081
+              scheme: HTTP
+            initialDelaySeconds: 20
+            timeoutSeconds: 5
+            periodSeconds: 20
+            successThreshold: 1
+            failureThreshold: 10
+          livenessProbe:
+            httpGet:
+              path: actuator/health
+              port: 8081
+              scheme: HTTP
+            initialDelaySeconds: 20
+            timeoutSeconds: 5
+            periodSeconds: 20
+            successThreshold: 1
+            failureThreshold: 10
+      restartPolicy: Always
+      terminationGracePeriodSeconds: 30

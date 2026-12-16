@@ -9,6 +9,7 @@ import {
   CHANGES,
   NEW_CHANGE,
 } from './core/sections';
+import {requireAny} from './core/permission.guard';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: () => pageBeforeSignIn() ?? 'changes' },
@@ -23,6 +24,7 @@ export const routes: Routes = [
     title: NEW_CHANGE.heading,
     canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./changes/change-wizard').then((m) => m.ChangeWizard),
+    canMatch: [requireAny('BEADLE_ADMIN', 'BEADLE_USER')]
   },
   {
     path: 'changes/:id',
@@ -34,18 +36,21 @@ export const routes: Routes = [
     title: 'Edit ProTech change',
     canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./changes/change-edit').then((m) => m.ChangeEdit),
+    canMatch: [requireAny('BEADLE_ADMIN', 'BEADLE_USER')]
   },
   {
     path: 'changes/:id/secure-coding',
     title: 'Secure coding ticket',
     canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./changes/change-secure-coding').then((m) => m.ChangeSecureCoding),
+    canMatch: [requireAny('BEADLE_ADMIN', 'BEADLE_USER')]
   },
   {
     path: 'admin/products/:id',
     title: `Product · ${ADMIN.heading}`,
     canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./products/product-page').then((m) => m.ProductPage),
+    canMatch: [requireAny('BEADLE_ADMIN')]
   },
   {
     path: 'admin',
@@ -66,11 +71,13 @@ export const routes: Routes = [
         loadComponent: () => import('./products/products-page').then((m) => m.ProductsPage),
       },
     ],
+    canMatch: [requireAny('BEADLE_ADMIN')]
   },
   {
     path: 'action-history',
     title: ACTION_HISTORY.heading,
     loadComponent: () => import('./action-history/action-history').then((m) => m.ActionHistory),
+    canMatch: [requireAny('BEADLE_AUDIT', 'BEADLE_ADMIN')]
   },
   { path: '**', redirectTo: 'changes' },
 ];

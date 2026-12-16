@@ -3,10 +3,10 @@ package com.bbh.itss.beadle.application.change
 import com.bbh.itss.beadle.application.change.port.in.ChangeProfileView
 import com.bbh.itss.beadle.application.change.port.out.ChangeProductsPort
 import com.bbh.itss.beadle.application.change.port.out.ChangeProfileRepositoryPort
+import com.bbh.itss.beadle.application.user.UserDepartmentResolver
 import com.bbh.itss.beadle.domain.change.ChangeProfile
 import com.bbh.itss.beadle.domain.change.ChangeProfileSummary
 import com.bbh.itss.beadle.domain.change.ChangeTemplate.PrivilegedAccess
-import com.bbh.itss.beadle.domain.change.TaskDetails
 import com.bbh.itss.beadle.domain.shared.InvalidRequestException
 import spock.lang.Specification
 
@@ -25,11 +25,13 @@ class ChangeProfileServiceSpec extends Specification {
     static final Instant SAVED = Instant.parse('2026-10-05T12:00:00Z')
 
     ChangeProfileRepositoryPort profiles = Mock()
+    UserDepartmentResolver userDepartmentResolver = Mock()
     ChangeProductsPort products = Stub()
-    def service = new ChangeProfileService(profiles, products)
+    def service = new ChangeProfileService(profiles, products, userDepartmentResolver)
 
     def setup() {
         products.get(1L) >> changeProduct()
+        userDepartmentResolver.getAllowedBusinessServices() >> List.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L)
     }
 
     def "a stored template is shown with its version"() {
@@ -43,7 +45,7 @@ class ChangeProfileServiceSpec extends Specification {
     def "a product without a template is shown a suggestion that is not saved yet"() {
         given:
         profiles.find(1L) >> Optional.empty()
-        def suggested = suggestedFor('CERTSCANNER', 'CertScanner', 'Technology Architecture')
+        def suggested = suggestedFor('CertScanner', 'Technology Architecture')
 
         expect:
         service.get(1L) == ChangeProfileView.builder().productId(1L).productName('CertScanner').template(suggested)

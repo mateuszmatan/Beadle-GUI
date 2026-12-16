@@ -1,6 +1,7 @@
 package com.bbh.itss.beadle.application.change.port.out;
 
 import com.bbh.itss.beadle.domain.change.JiraIssue;
+import com.bbh.itss.beadle.domain.change.JiraProject;
 import com.bbh.itss.beadle.domain.change.JiraVersion;
 
 import java.util.Collection;
@@ -22,4 +23,6 @@ public interface JiraPort {
 
     /** The stories of the epics; none for no epic. */
     List<JiraIssue> stories(String project, String fixVersion, Collection<String> epicKeys);
+
+    List<JiraProject> projects();
 }

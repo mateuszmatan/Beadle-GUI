@@ -129,6 +129,7 @@ export class BeadleSuffix {}
       @if (input()?.required()) {
         <span class="required-marker" aria-hidden="true"></span>
       }
+      <ng-content select="beadle-help-hint" />
     </label>
     <div class="control">
       <ng-content />

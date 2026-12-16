@@ -29,9 +29,9 @@ class NewChangeSpec extends BeadleSpecification {
         page.waitForURL('**/new-change')
 
         then:
-        assertThat(page.locator('h1')).hasText('New ProTech Change')
+        assertThat(page.locator('h1')).hasText('New Change')
         assertThat(page.locator('.page-header .page-description'))
-                .hasText('Create a ProTech change for a production release in guided steps. The product\'s change template fills in the answers and Jira provides the scope.')
+                .hasText('Create a new change in guided steps. Some fields are pre-filled based on the selected product template. Review default values, adjust anything if needed, and complete any missing fields.')
         assertThat(page.locator('beadle-integration-note strong')).hasText('Demo mode.')
         assertThat(page.locator('beadle-integration-note')).containsText('Jira and ProTech are not connected yet')
         assertThat(step().locator('.step-count')).hasText('Step 1 of 8')
@@ -46,7 +46,7 @@ class NewChangeSpec extends BeadleSpecification {
 
         when:
         choose(step(), 'Your business service', 'Corporate Technology')
-        choose(step(), 'Product', 'CertScanner (CERTSCANNER)')
+        choose(step(), 'Product', 'CertScanner')
 
         then:
         hasValues(step(), ['Change number'   : '', 'Approval': 'Not Approved', 'Opened by': SIGNED_IN_USER, 'State': 'Draft',
@@ -106,12 +106,12 @@ class NewChangeSpec extends BeadleSpecification {
 
         then:
         assertThat(currentStep()).hasText('Jira')
-        assertThat(choiceError()).hasText('Enter the FixVersion of the release')
+        assertThat(choiceError()).hasText('Enter the Fix Version of the release')
         assertThat(input(step(), 'Jira project')).hasValue('CERT')
         assertThat(input(step(), 'Jira project')).not().isEditable()
 
         when:
-        select(step(), 'FixVersion').click()
+        select(step(), 'Fix Version').click()
 
         then:
         assertThat(page.getByRole(OPTION)).hasText(["CERT 4.2 · unreleased · $RELEASE_DATE", 'CERT 4.3 · unreleased',
@@ -121,7 +121,7 @@ class NewChangeSpec extends BeadleSpecification {
         page.getByRole(OPTION).first().click()
 
         then:
-        assertThat(select(step(), 'FixVersion')).hasValue('CERT 4.2')
+        assertThat(select(step(), 'Fix Version')).hasValue('CERT 4.2')
         assertThat(step().locator('.issues .key')).hasText(['CERT-120', 'CERT-130'] as String[])
         awaitRequest('GET', '/api/products/1/jira/epics').params() == [fixVersion: 'CERT 4.2']
         awaitRequest('GET', '/api/products/1/jira/versions').params() == [:]
@@ -131,19 +131,12 @@ class NewChangeSpec extends BeadleSpecification {
 
         then:
         assertThat(step().locator('.story-group h4')).hasText('CERT-120 Expiry alerts for certificates')
-        assertThat(checkbox(step(), 'CERT-121')).isChecked()
-        assertThat(checkbox(step(), 'CERT-122')).isChecked()
+        assertThat(step().locator('.story-group :nth-child(1 of div)')).hasText('CERT-121 E-mail the certificate owner  · In Review · updated 2026-12-11')
+        assertThat(step().locator('.story-group :nth-child(2 of div)')).hasText('CERT-122 Teams alert on expiry  · In Review · updated 2026-12-08')
         awaitRequest('GET', '/api/products/1/jira/stories').params() == [fixVersion: 'CERT 4.2', epics: 'CERT-120']
-        assertThat(step().locator('h3:text-is("Text sent to ProTech")')).isVisible()
         assertThat(input(texts(), 'Short description')).hasValue('CertScanner CERT 4.2: Expiry alerts for certificates')
         assertThat(input(texts(), 'Description')).hasValue(
                 ~/Stories:\nCERT-121 E-mail the certificate owner\nCERT-122 Teams alert on expiry$/)
-
-        when:
-        checkbox(step(), 'CERT-122').uncheck()
-
-        then:
-        assertThat(input(texts(), 'Description')).hasValue(~/Stories:\nCERT-121 E-mail the certificate owner$/)
 
         when:
         button('Next: Approval', true).click()
@@ -152,11 +145,11 @@ class NewChangeSpec extends BeadleSpecification {
         assertThat(currentStep()).hasText('Approval')
         assertThat(step().locator('h2')).hasText('Approval and notification')
         assertThat(step().locator('.step-count')).hasText('Step 3 of 8')
-        hasValues(step(), ['Business approver': 'Grace Turner', 'L1 approver': 'Olivia Bennett', 'L2 approver': 'James Carter',
-                           'Support approver' : 'Jane Smith'])
+        hasValues(step(), ['Business approver': 'Grace Turner', 'Level 1 manager': 'Olivia Bennett',
+                           'Level 2 manager': 'James Carter'])
 
         when:
-        lookUp(step(), 'L2 approver', 'hay', 'William Hayes')
+        lookUp(step(), 'Level 2 manager', 'hay', 'William Hayes')
         button('Next: Schedule', true).click()
 
         then:
@@ -173,7 +166,7 @@ class NewChangeSpec extends BeadleSpecification {
         choose(step(), 'Downtime', 'Yes')
 
         then:
-        hasValues(step(), ['Downtime start': "${RELEASE_DATE}T18:00", 'Downtime hours': '2'])
+        hasValues(step(), ['Downtime start': "${RELEASE_DATE}T18:00", 'Downtime hours': '1'])
 
         when:
         fillIn(step(), ['Downtime hours': '1.5', 'First use': "${nextDay()}T08:00"])
@@ -238,10 +231,9 @@ class NewChangeSpec extends BeadleSpecification {
         assertThat(currentStep()).hasText('Review')
         assertThat(input(texts(), 'Short description')).hasValue('CertScanner CERT 4.2: Expiry alerts for certificates')
         assertThat(input(texts(), 'Description')).hasValue(
-                'Production release of CertScanner (CERTSCANNER), FixVersion CERT 4.2.\n\nEpics:\n'
-                        + 'CERT-120 Expiry alerts for certificates (In Review)\n\nStories:\nCERT-121 E-mail the certificate owner')
+                'Production release of CertScanner (CERTSCANNER), Fix Version CERT 4.2.\n\nEpics:\n'
+                        + 'CERT-120 Expiry alerts for certificates (In Review)\n\nStories:\nCERT-121 E-mail the certificate owner\nCERT-122 Teams alert on expiry')
         assertThat(step().locator('.lead')).containsText('Two steps follow: adding its change tasks (CTASKs)')
-        assertThat(step().locator('h3:text-is("Text sent to ProTech")')).isVisible()
         assertThat(taskRows()).hasCount(0)
         assertThat(step().locator('beadle-change-summary h3')).hasText(['Request details', 'Jira', 'Schedule',
                                                                     'Approval and notification', 'Risk assessment',
@@ -253,11 +245,11 @@ class NewChangeSpec extends BeadleSpecification {
         assertThat(review('Incident')).hasText('INC0105126')
         assertThat(review('Affected clients')).hasText('Aurora Global Equity Fund, Kestrel Sovereign Wealth Fund')
         assertThat(review('Risk')).hasText('High')
-        assertThat(review('L2 approver')).hasText('William Hayes')
+        assertThat(review('Level 2 manager')).hasText('William Hayes')
         assertThat(review('Business impact')).hasText('High')
         assertThat(review('Jane Smith')).hasText('adm_jsmith')
         assertThat(review('Downtime')).hasText(~/, 18:00 to 19:30$/)
-        assertThat(step().locator('.scope')).hasText('1 epic and 1 story of FixVersion CERT 4.2')
+        assertThat(step().locator('.scope')).hasText('1 epic and 2 stories of Fix Version CERT 4.2')
         with(reviewed()) {
             fixVersion == 'CERT 4.2'
             schedule == [installationStart: "${RELEASE_DATE}T18:00:00.000Z".toString(),
@@ -275,8 +267,7 @@ class NewChangeSpec extends BeadleSpecification {
             template.incident == 'INC0105126'
             template.affectedClients == 'Aurora Global Equity Fund, Kestrel Sovereign Wealth Fund'
             template.risk == null
-            template.approvers == [businessApprover: 'Grace Turner', l1Manager: 'Olivia Bennett', l2Manager: 'William Hayes',
-                                   supportApprover : 'Jane Smith']
+            template.approvers == [businessApprover: 'Grace Turner', l1Manager: 'Olivia Bennett', l2Manager: 'William Hayes']
             template.downtime
             template.planning.backoutPlan == 'Redeploy CERT 4.1 from Nexus.'
             template.privilegedAccess == [required: true, users: [[user: 'Jane Smith', account: 'adm_jsmith']]]
@@ -321,7 +312,7 @@ class NewChangeSpec extends BeadleSpecification {
             !containsKey('tasks')
             fixVersion == 'CERT 4.2'
             epicKeys == ['CERT-120']
-            storyKeys == ['CERT-121']
+            storyKeys == ['CERT-121', 'CERT-122']
             shortDescription == 'CertScanner 4.2 release'
             !description.contains('Change tasks')
             schedule.downtimeEnd == "${RELEASE_DATE}T19:30:00.000Z"
@@ -412,7 +403,7 @@ class NewChangeSpec extends BeadleSpecification {
         hasValues(step(), ['Change number': 'CHG0031002', 'Secure coding ticket number': 'SCP-4201'])
         assertThat(step().locator('.review-list li')).hasText(['CTASK0310021 · Deploy CertScanner to production · Release Management',
                                                                'CTASK0310022 · Run the database scripts · Cloud Engineering'] as String[])
-        assertThat(step().locator('.next-steps')).containsText('Grace Turner, Olivia Bennett, William Hayes, Jane Smith approve the change in ' +
+        assertThat(step().locator('.next-steps')).containsText('Grace Turner, Olivia Bennett, William Hayes approve the change in ' +
                 'ProTech. Then the approvers of each change task approve it, and the change goes In Progress once every ' +
                 'change task is approved.')
         assertThat(step().locator('.next-steps a')).hasText(['CHG0031002', 'Changes'] as String[])
@@ -451,7 +442,7 @@ class NewChangeSpec extends BeadleSpecification {
         assertThat(term(summary(), 'Opened by')).hasText(SIGNED_IN_USER)
         assertThat(term(summary(), 'Risk')).hasText('High')
         assertThat(term(summary(), 'Jane Smith')).hasText('adm_jsmith')
-        assertThat(term(summary(), 'FixVersion')).hasText('CERT 4.2')
+        assertThat(term(summary(), 'Fix Version')).hasText('CERT 4.2')
         assertThat(term(summary(), 'Downtime')).hasText(~/, 18:00 to 19:30$/)
         assertThat(term(summary(), 'Secure coding ticket number')).hasText('SCP-4201')
         assertThat(term(summary(), 'APO number')).hasText('APO-24680')

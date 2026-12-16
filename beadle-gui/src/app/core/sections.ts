@@ -1,8 +1,11 @@
+import {UserRole} from './models';
+
 export interface AppSection {
   path: string;
   label: string;
   heading: string;
-  description: string;
+  description?: string;
+  allowedFor: UserRole[]
 }
 
 export interface AppTab {
@@ -13,33 +16,31 @@ export interface AppTab {
 export const CHANGES: AppSection = {
   path: '/changes',
   label: 'Changes',
-  heading: 'ProTech Changes',
-  description:
-    'The ProTech changes of your business service and where each one is in its approval workflow. A change is read again from ProTech when you open it.',
+  heading: 'Changes',
+  allowedFor: ['BEADLE_AUDIT', 'BEADLE_ADMIN', 'BEADLE_USER']
 };
 
 export const NEW_CHANGE: AppSection = {
   path: '/new-change',
   label: 'New Change',
-  heading: 'New ProTech Change',
+  heading: 'New Change',
   description:
-    "Create a ProTech change for a production release in guided steps. The product's change template fills in the answers and Jira provides the scope.",
+    "Create a new change in guided steps. Some fields are pre-filled based on the selected product template. Review default values, adjust anything if needed, and complete any missing fields.",
+  allowedFor: ['BEADLE_ADMIN', 'BEADLE_USER']
 };
 
 export const ADMIN: AppSection = {
   path: '/admin',
   label: 'Admin',
   heading: 'Beadle Admin',
-  description:
-    "Business services, products and each product's change template: the answers every new change of the product starts with.",
+  allowedFor: ['BEADLE_ADMIN']
 };
 
 export const ACTION_HISTORY: AppSection = {
   path: '/action-history',
   label: 'Action History',
   heading: 'Action History',
-  description:
-    'What people did in Beadle and what Beadle-ProTech and Beadle-Internal reported back, newest first, with the request and the outcome of every action.',
+  allowedFor: ['BEADLE_ADMIN', 'BEADLE_AUDIT']
 };
 
 export const SECTIONS: readonly AppSection[] = [CHANGES, NEW_CHANGE, ADMIN, ACTION_HISTORY];
@@ -48,7 +49,7 @@ export const ADMIN_BUSINESS_SERVICES: AppTab = {
   path: '/admin/business-services',
   label: 'Business services',
 };
-export const ADMIN_PRODUCTS: AppTab = { path: '/admin/products', label: 'Products' };
+export const ADMIN_PRODUCTS: AppTab = { path: '/admin/products', label: 'Product templates' };
 
 export const ADMIN_TABS: readonly AppTab[] = [ADMIN_BUSINESS_SERVICES, ADMIN_PRODUCTS];
 

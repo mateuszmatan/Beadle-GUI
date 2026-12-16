@@ -15,7 +15,6 @@ export function businessService(overrides: Partial<BusinessService> = {}): Busin
 export function product(overrides: Partial<Product> = {}): Product {
   return {
     id: 1,
-    code: 'CERT',
     name: 'CertScanner',
     ownerTeam: 'Technology Architecture',
     contactEmail: 'arch@bbh.com',

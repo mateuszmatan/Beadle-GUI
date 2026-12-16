@@ -17,11 +17,6 @@ def performanceFactor = providers.systemProperty('performance.factor')
   .orElse(providers.gradleProperty('performance.factor'))
   .getOrElse('2.0')
 
-allprojects {
-    group = 'com.bbh.itss.beadle'
-    version = findProperty('artifactVersion') ?: '0.1.0-SNAPSHOT'
-}
-
 subprojects {
     apply plugin: 'base'
 
@@ -229,7 +224,7 @@ project(':beadle-backend') { backend ->
     apply plugin: 'maven-publish'
 
     base {
-        archivesName = 'beadle'
+        archivesName = 'beadle-gui'
     }
 
     configurations {
@@ -415,7 +410,7 @@ project(':beadle-backend') { backend ->
     publishing {
         publications {
             create('application', MavenPublication) {
-                artifactId = 'beadle'
+                artifactId = 'beadle-gui'
                 artifact tasks.named('bootJar')
             }
         }
@@ -424,7 +419,10 @@ project(':beadle-backend') { backend ->
                 maven {
                     name = 'bbhNexus'
                     url = uri(nexusPublishUrl)
-                    credentials(PasswordCredentials)
+                    credentials {
+                      username = providers.environmentVariable('NEXUS_USERNAME').orNull
+                      password = providers.environmentVariable('NEXUS_PASSWORD').orNull
+                    }
                 }
             }
         }
@@ -442,7 +440,7 @@ project(':beadle-backend') { backend ->
 
 tasks.register('beadleJar') {
     group = 'build'
-    description = 'Builds beadle-backend/build/libs/beadle-<version>.jar: the Beadle service with the Angular interface inside'
+    description = 'Builds beadle-backend/build/libs/beadle-gui-<version>.jar: the Beadle service with the Angular interface inside'
     dependsOn ':beadle-backend:bootJar'
 }
 

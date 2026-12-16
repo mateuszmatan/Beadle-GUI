@@ -2,8 +2,6 @@ package com.bbh.itss.beadle.regression
 
 import com.bbh.itss.beadle.support.BeadleClient
 
-import java.net.CookieManager
-
 import static com.bbh.itss.beadle.support.ChangeFixtures.secureCodingJson
 
 class AuditTrailRegressionSpec extends ChangeRegressionSpecification {
@@ -12,36 +10,36 @@ class AuditTrailRegressionSpec extends ChangeRegressionSpecification {
 
     def "a created product leaves one SUCCESS row under the request's correlation id, which the user cannot choose"() {
         given:
-        def code = uniqueCode()
+        def name = uniqueCode()
 
         when:
-        def response = api.post('/api/products', product(code: code, name: "Audited ${code}"),
-                ['X-Correlation-Id': CORRELATION])
+        def response = api.post('/api/products', product(name: name),
+                ['X-Correlation-Id': CORRELATION], token)
 
         then:
         response.status == 201
         response.header('X-Correlation-Id') ==~ /[0-9a-f-]{36}/
         response.header('X-Correlation-Id') != CORRELATION
-        rowsAbout(code) == [[USER_NAME: SIGNED_IN, ACTION: 'PRODUCT_CREATED', OBJECT_TYPE: 'PRODUCT',
+        rowsAbout(name) == [[USER_NAME: SIGNED_IN, ACTION: 'PRODUCT_CREATED', OBJECT_TYPE: 'PRODUCT',
                              OBJECT_ID: response.json.id as Long, OUTCOME: 'SUCCESS', MESSAGE: null,
                              CORRELATION_ID: response.header('X-Correlation-Id')]]
     }
 
     def "a refused product is rolled back, but its FAILURE row stays"() {
         given:
-        def code = uniqueCode()
-        createProduct(product(code: code, name: "First ${code}"))
+        def name = uniqueCode()
+        createProduct(product(name: name))
 
         when:
-        def refused = api.post('/api/products', product(code: code, name: "Second ${code}"))
+        def refused = api.post('/api/products', product(name: name), token)
 
         then:
         refused.status == 409
-        jdbc.queryForObject('SELECT COUNT(*) FROM BEADLE_PRODUCT WHERE CODE = ?', Integer, code) == 1
-        rowsAbout(code)*.subMap(['ACTION', 'OUTCOME', 'MESSAGE']) == [
+        jdbc.queryForObject('SELECT COUNT(*) FROM BEADLE_PRODUCT WHERE NAME = ?', Integer, name) == 1
+        rowsAbout(name)*.subMap(['ACTION', 'OUTCOME', 'MESSAGE']) == [
                 [ACTION: 'PRODUCT_CREATED', OUTCOME: 'SUCCESS', MESSAGE: null],
                 [ACTION: 'PRODUCT_CREATED', OUTCOME: 'FAILURE', MESSAGE: refused.json.detail]]
-        rowsAbout(code)[1].CORRELATION_ID == refused.header('X-Correlation-Id')
+        rowsAbout(name)[1].CORRELATION_ID == refused.header('X-Correlation-Id')
     }
 
     def "creating a change, its tasks and its ticket are filed under the change number and found by CTASK or ticket key"() {
@@ -50,7 +48,7 @@ class AuditTrailRegressionSpec extends ChangeRegressionSpecification {
 
         when:
         def ticket = api.post("/api/changes/$created.id/secure-coding", [version: created.version,
-                businessServiceId: created.businessServiceId, implementationDate: '10202026'] + secureCodingJson())
+                businessServiceId: created.businessServiceId, implementationDate: '10202026'] + secureCodingJson(), token)
         def key = ticket.json.template.secureCodingTicket as String
 
         then:
@@ -71,26 +69,26 @@ class AuditTrailRegressionSpec extends ChangeRegressionSpecification {
 
     def "the action history answers the rows newest first, filtered and paged, with the values of its filters"() {
         given:
-        def code = uniqueCode()
-        def created = createProduct(product(code: code, name: "History ${code}"))
-        api.put("/api/products/$created.id", product(code: code, name: "History renamed ${code}", version: 0))
+        def name = uniqueCode()
+        def created = createProduct(product(name: "history_${name}"))
+        api.put("/api/products/$created.id", product(name: "history_renamed_${name}", version: 0), token)
 
         when:
-        def page = api.get("/api/action-history?objectKey=${code.toLowerCase()}&size=1")
+        def page = api.get("/api/action-history?objectKey=history_renamed_${name}&size=1")
 
         then:
         page.status == 200
-        page.json.subMap('page', 'size', 'total') == [page: 0, size: 1, total: 2]
+        page.json.subMap('page', 'size', 'total') == [page: 0, size: 1, total: 1]
         page.json.content*.action == ['PRODUCT_UPDATED']
         def row = page.json.content[0] as Map
         row.subMap(['user', 'objectType', 'objectId', 'objectKey', 'outcome']) ==
-                [user: SIGNED_IN, objectType: 'PRODUCT', objectId: created.id, objectKey: code, outcome: 'SUCCESS']
-        (row.details as String).contains("History renamed ${code}")
+                [user: SIGNED_IN, objectType: 'PRODUCT', objectId: created.id, objectKey: "history_renamed_${name}", outcome: 'SUCCESS']
+        (row.details as String).contains("history_renamed_${name}")
         row.correlationId ==~ /[0-9a-f-]{36}/
         row.durationMs >= 0
-        api.get("/api/action-history?objectKey=$code&page=1&size=1").json.content*.action == ['PRODUCT_CREATED']
-        api.get("/api/action-history?objectKey=$code&action=PRODUCT_CREATED&outcome=FAILURE").json.total == 0
-        api.get("/api/action-history?objectKey=$code&user=${enc(SIGNED_IN)}&from=${enc(row.at as String)}")
+        api.get("/api/action-history?objectKey=history_renamed_${name}&page=0&size=1").json.content*.action == ['PRODUCT_UPDATED']
+        api.get("/api/action-history?objectKey=history_renamed_${name}&action=PRODUCT_CREATED&outcome=FAILURE").json.total == 0
+        api.get("/api/action-history?objectKey=history_renamed_${name}&user=${enc(SIGNED_IN)}&from=${enc(row.at as String)}")
                 .json.content*.action == ['PRODUCT_UPDATED']
         SIGNED_IN in api.get('/api/action-history/users').json
         api.get('/api/action-history/actions').json.containsAll(['PRODUCT_CREATED', 'PRODUCT_UPDATED'])
@@ -109,18 +107,10 @@ class AuditTrailRegressionSpec extends ChangeRegressionSpecification {
 
         then:
         first.status == 200
-        first.json == [name: SIGNED_IN, email: null]
+        first.json == [name: SIGNED_IN, email: null, roles: ['BEADLE_ADMIN']]
         signIns() == before + 1
         lastSignIn() == [USER_NAME: SIGNED_IN, OBJECT_TYPE: 'USER', OBJECT_KEY: SIGNED_IN, OUTCOME: 'SUCCESS',
                          CORRELATION_ID: first.header('X-Correlation-Id')]
-
-        when:
-        def signedOut = browser.post('/logout')
-        browser.get('/api/me')
-
-        then:
-        signedOut.status == 204
-        signIns() == before + 2
     }
 
     private int signIns() {

@@ -1,0 +1,13 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: beadle-gui
+spec:
+  template:
+    metadata:
+      annotations:
+        splunk.com/sourcetype: 'log:bbh:is-itss-bd-c/beadle-gui'
+    spec:
+      containers:
+        - name: beadle-gui
+          image: image-registry.openshift-image-registry.svc:5000/is-itss-bd-c/beadle-gui:latest

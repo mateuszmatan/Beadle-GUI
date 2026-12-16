@@ -19,6 +19,7 @@ import { filled } from './form-controls';
 import { errorText } from './form-errors';
 import { capitalized } from './formatting';
 import { Lookup, openLookup, pickInto } from './lookup-dialog';
+import {HelpHintComponent} from './help-hint.component';
 
 export interface FieldOption {
   value: unknown;
@@ -44,6 +45,7 @@ export interface Field {
   step?: number;
   readonly?: boolean;
   lookup?: Lookup;
+  labelHint?: string | null;
 }
 
 /** The options of a select: values that are their own labels, or labels by value. */
@@ -111,7 +113,7 @@ export function formRevision(form: () => AbstractControl): Signal<number> {
 
 @Component({
   selector: 'beadle-fields',
-  imports: [ReactiveFormsModule, SvgIconComponent, BeadleCheckbox, FORM_FIELD],
+  imports: [ReactiveFormsModule, SvgIconComponent, BeadleCheckbox, FORM_FIELD, HelpHintComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     @for (field of fields(); track field.key) {
@@ -124,6 +126,9 @@ export function formRevision(form: () => AbstractControl): Signal<number> {
       } @else {
         <beadle-form-field [class]="span(field, 6)" [class.read-only]="field.readonly">
           <beadle-label>{{ field.label }}</beadle-label>
+          @if (field.labelHint) {
+            <beadle-help-hint [text]="field.labelHint" />
+          }
           @switch (field.kind) {
             @case ('area') {
               <textarea

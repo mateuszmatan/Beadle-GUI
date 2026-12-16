@@ -10,6 +10,9 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-security'
     implementation 'org.springframework.boot:spring-boot-starter-oauth2-client'
     implementation 'org.apache.commons:commons-lang3'
+    implementation("com.bbh.ta.platform:auth2-wrapper:2.0.7") {
+      exclude group: "com.sun.xml.bind"
+    }
     runtimeOnly 'com.h2database:h2'
     runtimeOnly 'com.oracle.database.jdbc:ojdbc11'
 }

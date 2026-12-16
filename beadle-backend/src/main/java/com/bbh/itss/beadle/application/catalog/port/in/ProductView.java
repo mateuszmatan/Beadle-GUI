@@ -7,12 +7,12 @@ import java.time.Instant;
 
 import static com.bbh.itss.beadle.domain.audit.ObjectType.PRODUCT;
 
-public record ProductView(long id, String code, String name, String ownerTeam, String contactEmail,
+public record ProductView(long id, String name, String ownerTeam, String contactEmail,
                           Long businessServiceId, String businessServiceName, long version, Instant updatedAt)
         implements AuditedObject {
 
     @Override
     public ActionObject auditedObject() {
-        return new ActionObject(PRODUCT, id, code);
+        return new ActionObject(PRODUCT, id, name);
     }
 }

@@ -88,11 +88,6 @@ describe('ChangeTasksForm', () => {
         .filter((field) => field.placeholder)
         .map((field) => [field.label, field.type, field.placeholder]),
     ).toEqual([
-      ['Number', undefined, 'Given by ProTech when created'],
-      ['Change number', 'text', 'The CHG number of the change'],
-      ['Approvers', undefined, 'Named by ProTech from the assignment group'],
-      ['Installation start', 'text', 'From the change'],
-      ['Installation end', 'text', 'From the change'],
       ['Task start', 'text', 'A minute after the installation start'],
     ]);
     expect(TASK_LABELS['assignmentGroup']).toBe('assignment group');
@@ -140,10 +135,7 @@ describe('ChangeTasksForm', () => {
     await render(tasksForm(drafts([taskDetails('Deploy it', 'Deploy the release.')])));
 
     expect(rows()).toHaveLength(1);
-    expect(labels(rows()[0])).toContain('Number');
     expect(labels(rows()[0])).not.toContain('Task start');
-    expect(inputOf(rows()[0], 'Change number').placeholder).toBe('The CHG number of the change');
-    expect(inputOf(rows()[0], 'Installation start').disabled).toBe(true);
     expect(buttonOf(page(), 'Remove change task 1').disabled).toBe(true);
     expect(text(page().querySelector('.task-actions .muted'))).toBe('1 change task');
 

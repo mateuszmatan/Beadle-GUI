@@ -63,24 +63,24 @@ describe('change schedule model', () => {
         installationStart: '18:00',
         installationHours: 2,
         validationHours: 1,
-      }),
+      }, 2),
     ).toEqual(PLANNED);
     expect(
       plannedInput('2026-10-20', {
         installationStart: '22:30',
         installationHours: 3,
         validationHours: 0,
-      }).firstUsage,
+      }, 1).firstUsage,
     ).toBe('2026-10-21T01:30');
     expect(
-      plannedInput('', { installationStart: '18:00', installationHours: 2, validationHours: 1 }),
+      plannedInput('', { installationStart: '18:00', installationHours: 2, validationHours: 1 }, 1),
     ).toMatchObject({ installationStart: '', validationStart: '', firstUsage: '' });
     expect(
       plannedInput('2026-10-20', {
         installationStart: '18:00',
         installationHours: null,
         validationHours: 1,
-      }),
+      }, 1),
     ).toMatchObject({ validationStart: '', firstUsage: '' });
   });
 

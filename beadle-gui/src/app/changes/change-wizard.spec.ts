@@ -31,10 +31,11 @@ import { isoDate } from './change-model';
 import { localInput } from './change-schedule-model';
 import { ChangeWizard } from './change-wizard';
 import { implementationDateOf } from './secure-coding-model';
+import {CurrentUserService} from '../core/current-user.service';
 
 const { changeOptions, changeProfile, changeSchedule, changeTask, changeTemplate } = fixtures;
 const { epic, jiraVersion, productionChange, story } = fixtures;
-const CERT_SCANNER = 'CertScanner (CERT)';
+const CERT_SCANNER = 'CertScanner';
 const PAYMENTS = product({
   id: 2,
   name: 'Payments Hub',
@@ -63,7 +64,7 @@ describe('ChangeWizard', () => {
       .filter((box) => box.querySelector('input')!.checked)
       .map((box) => text(box.querySelector('.key')));
   const epicKeys = () => chosen('.issues');
-  const storyKeys = () => chosen('.story-group');
+  const storyKeys = () => [...page().querySelectorAll('.story-group > div .key')].map(text);
   const fail = (request: TestRequest, detail: string, status = 502) =>
     request.flush({ detail }, { status, statusText: 'Refused' });
 
@@ -93,8 +94,12 @@ describe('ChangeWizard', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     localStorage.removeItem(MY_BUSINESS_SERVICE_KEY);
+    const currentUserMock = {
+      hasAny: () => true
+    };
+
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), {provide: CurrentUserService, useValue: currentUserMock}],
     });
     http = TestBed.inject(HttpTestingController);
     await open();
@@ -160,7 +165,7 @@ describe('ChangeWizard', () => {
   }
 
   async function findEpics(version = 'CERT 4.2') {
-    await type('FixVersion', version);
+    await type('Fix Version', version);
     await click(buttonOf(page(), 'Find epics'));
   }
 
@@ -177,7 +182,7 @@ describe('ChangeWizard', () => {
     await settle();
   }
 
-  /** Finds the epics of the FixVersion, chooses the first and answers with its stories. */
+  /** Finds the epics of the Fix Version, chooses the first and answers with its stories. */
   async function scope(version = 'CERT 4.2', stories = ['CERT-2', 'CERT-3']) {
     await findEpics(version);
     jira('epics').flush([epic('CERT-1', 'Expiry alerts'), epic('CERT-5', 'Audit trail')]);
@@ -314,23 +319,23 @@ describe('ChangeWizard', () => {
     expect(shown('.choice-error')).toBe('The products could not be loaded: Database unavailable');
   });
 
-  it('shows the Jira project, asks for the epics of the FixVersion and fills the release with it', async () => {
+  it('shows the Jira project, asks for the epics of the Fix Version and fills the release with it', async () => {
     await chooseCertScanner();
     await next();
     expect(heading()).toBe('Jira');
     expect(inputOf(page(), 'Jira project').readOnly).toBe(true);
     expect(value('Jira project')).toBe('CERT');
     await next();
-    expect(stepProblem()).toBe('Enter the FixVersion of the release');
-    await type('FixVersion', '4.3');
-    expect(stepProblem()).toBe('Find the epics of this FixVersion');
+    expect(stepProblem()).toBe('Enter the Fix Version of the release');
+    await type('Fix Version', '4.3');
+    expect(stepProblem()).toBe('Find the epics of this Fix Version');
 
     await scope();
     expect(storyKeys()).toEqual(['CERT-2', 'CERT-3']);
     expect(shown('.story-group')).toContain('CERT-1 Expiry alerts');
     await next();
     expect(heading()).toBe('Approval and notification');
-    expect(value('L1 approver')).toBe('Olivia Bennett');
+    expect(value('Level 1 manager')).toBe('Olivia Bennett');
     await goTo('Request data');
     expect(value('Release')).toBe('CERT 4.2');
   });
@@ -365,7 +370,7 @@ describe('ChangeWizard', () => {
     preview.flush(DRAFT);
     await settle();
     expect(heading()).toBe('Check the change and create it in ProTech');
-    expect(shown('.scope')).toBe('1 epic and 1 story of FixVersion CERT 4.2');
+    expect(shown('.scope')).toBe('1 epic and 1 story of Fix Version CERT 4.2');
     expect(shown('beadle-change-summary')).toContain('Change numberGiven by ProTech when created');
   });
 
@@ -457,7 +462,7 @@ describe('ChangeWizard', () => {
     expect(shown('.review-list')).toBe(
       'CTASK0020001 · Deploy CertScanner to production · Technology Architecture',
     );
-    expect(shown('.next-steps')).toContain('Olivia Bennett, James Carter, Jane Smith approve');
+    expect(shown('.next-steps')).toContain('Olivia Bennett, James Carter approve');
     expect(page().querySelector('.step-actions a')?.getAttribute('href')).toBe('/changes/7');
     expect(wizard().hasUnsavedChanges()).toBe(false);
 
@@ -556,39 +561,17 @@ describe('ChangeWizard', () => {
     await settle();
     await tick('CERT-1');
     expect(previews()).toEqual([]);
-    jira('stories').flush([story('CERT-2', 'Mail', 'CERT-1'), story('CERT-3', 'Chat', 'CERT-1')]);
+    jira('stories').flush([story('CERT-2', 'Mail', 'CERT-1')]);
     expect(previews()).toEqual([]);
     await pause();
 
     const [preview, ...more] = previews();
     expect(more).toEqual([]);
-    expect(preview.request.body.storyKeys).toEqual(['CERT-2', 'CERT-3']);
+    expect(preview.request.body.storyKeys).toEqual(['CERT-2']);
     preview.flush(DRAFT);
     await settle();
-    expect(headings()).toContain('Text sent to ProTech');
     expect(value('Short description')).toBe('CertScanner CERT 4.2: Expiry alerts');
     expect(value('Description')).toBe('Production release of CertScanner (CERT).');
-
-    await tick('CERT-3');
-    await tick('CERT-2');
-    await tick('CERT-2');
-    expect(previews()).toEqual([]);
-    await pause();
-    const [again, ...others] = previews();
-    expect(others).toEqual([]);
-    expect(again.request.body.storyKeys).toEqual(['CERT-2']);
-    again.flush(productionChange({ shortDescription: 'CertScanner 4.2: Alerts' }));
-    await settle();
-    expect(value('Short description')).toBe('CertScanner 4.2: Alerts');
-
-    await tick('CERT-3');
-    await pause();
-    fail(http.expectOne('/api/changes/preview'), 'Jira is down');
-    await settle();
-    expect(shown('.choice-error')).toBe(
-      'The text sent to ProTech could not be written: Jira is down',
-    );
-    expect(value('Short description')).toBe('CertScanner 4.2: Alerts');
 
     await next();
     expect(headings()).not.toContain('Text sent to ProTech');
@@ -651,7 +634,7 @@ describe('ChangeWizard', () => {
     await settle();
     await next();
     expect(shown('.choice-error')).toBe(
-      'The FixVersions could not be listed, so type the FixVersion yourself. Jira is down',
+      'The Fix Versions could not be listed, so type the Fix Version yourself. Jira is down',
     );
 
     await findEpics('CERT 4.2');
@@ -667,7 +650,7 @@ describe('ChangeWizard', () => {
     expect(stories.request.params.has('project')).toBe(false);
     stories.flush([]);
     await texts();
-    expect(shown('.story-group')).toContain('No story of this epic carries the FixVersion.');
+    expect(shown('.story-group')).toContain('No stories in this epic.');
 
     await next();
     expect(heading()).toBe('Approval and notification');
@@ -703,14 +686,14 @@ describe('ChangeWizard', () => {
     );
   });
 
-  it('finds the epics of each FixVersion afresh and holds the step while issues cannot be loaded', async () => {
+  it('finds the epics of each Fix Version afresh and holds the step while issues cannot be loaded', async () => {
     await chooseCertScanner();
     await next();
     const empty = () => shown('p.empty');
     const errors = () => [...page().querySelectorAll('.choice-error')].map(text);
     await findEpics(' ');
-    expect(empty()).toBe('Enter the FixVersion and find its epics.');
-    expect(errorOf(page(), 'FixVersion')).toBe('Required');
+    expect(empty()).toBe('Enter the Fix Version and find its epics.');
+    expect(errorOf(page(), 'Fix Version')).toBe('Required');
 
     await scope();
     await findEpics('CERT 4.3');
@@ -727,7 +710,7 @@ describe('ChangeWizard', () => {
     expect(errors()).toContain(
       'The stories could not be loaded: fixVersion must not be blank Try again',
     );
-    expect(stepProblem()).toBe('The epics and stories of this FixVersion could not be loaded');
+    expect(stepProblem()).toBe('The epics and stories of this Fix Version could not be loaded');
     await click(buttonOf(page().querySelector('.choice-error')!, 'Try again'));
     jira('stories').flush([story('CERT-6', 'Log', 'CERT-5')]);
     await texts();
@@ -741,13 +724,13 @@ describe('ChangeWizard', () => {
     await findEpics('CERT 5.1');
     jira('epics').flush([]);
     await settle();
-    expect(empty()).toBe('No epic carries FixVersion CERT 5.1.');
+    expect(empty()).toBe('No epic carries Fix Version CERT 5.1.');
   });
 
-  it('lists the matching FixVersions under the field and picks one with the keyboard or the mouse', async () => {
+  it('lists the matching Fix Versions under the field and picks one with the keyboard or the mouse', async () => {
     await chooseCertScanner();
     await next();
-    const input = inputOf(page(), 'FixVersion');
+    const input = inputOf(page(), 'Fix Version');
     const list = () => page().querySelector('[role="listbox"]');
     const options = () => [...page().querySelectorAll<HTMLElement>('[role="option"]')];
     const active = () => input.getAttribute('aria-activedescendant');
@@ -773,7 +756,7 @@ describe('ChangeWizard', () => {
     expect([input.value, list()]).toEqual(['CERT 4.3', null]);
     expect(jira('epics').request.params.get('fixVersion')).toBe('CERT 4.3');
 
-    await type('FixVersion', '4.1');
+    await type('Fix Version', '4.1');
     expect(options().map(text)).toEqual(['CERT 4.1 · released · 2026-09-01']);
     await press('Escape');
     expect(list()).toBeNull();
@@ -783,7 +766,7 @@ describe('ChangeWizard', () => {
     expect(jira('epics').request.params.get('fixVersion')).toBe('CERT 4.1');
   });
 
-  it('plans the installation on the release date of the FixVersion Jira names, or the next day, until it is moved', async () => {
+  it('plans the installation on the release date of the Fix Version Jira names, or the next day, until it is moved', async () => {
     await toSchedule();
     const start = () => value('Installation start');
     expect(start()).toBe('2030-10-20T18:00');
@@ -802,7 +785,7 @@ describe('ChangeWizard', () => {
     expect(heading()).toBe('Schedule');
     expect(start()).toBe('2030-12-01T18:00');
     await goTo('Jira');
-    expect(value('FixVersion')).toBe('CERT 4.3');
+    expect(value('Fix Version')).toBe('CERT 4.3');
     await texts();
     await next();
     await next();
@@ -841,7 +824,7 @@ describe('ChangeWizard', () => {
     jira('versions').flush([jiraVersion('CERT 4.2', false, '2030-10-20')]);
     jira('epics').flush([epic('CERT-1', 'Expiry alerts'), epic('CERT-5', 'Audit trail')]);
     await settle();
-    jira('stories').flush([story('CERT-2', 'Mail', 'CERT-1'), story('CERT-3', 'Chat', 'CERT-1')]);
+    jira('stories').flush([story('CERT-2', 'Mail', 'CERT-1')]);
     await settle();
     expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
   }
@@ -849,8 +832,7 @@ describe('ChangeWizard', () => {
   it('keeps its entries when the session ends and opens on the same step with them after the new sign-in', async () => {
     await chooseCertScanner();
     await next();
-    await scope();
-    await tick('CERT-3');
+    await scope('CERT 4.2', ['CERT-2']);
     await type('Description', 'Mine');
     await texts();
     await next();
@@ -869,7 +851,7 @@ describe('ChangeWizard', () => {
     await next();
     expect([value('Installation hours'), value('First use')]).toEqual(['3', firstUse]);
     await goTo('Jira');
-    expect([value('FixVersion'), epicKeys(), storyKeys()]).toEqual([
+    expect([value('Fix Version'), epicKeys(), storyKeys()]).toEqual([
       'CERT 4.2',
       ['CERT-1'],
       ['CERT-2'],

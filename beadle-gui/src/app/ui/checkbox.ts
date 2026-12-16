@@ -26,7 +26,7 @@ export class BeadleCheckbox implements ControlValueAccessor {
   readonly checked = model(false);
 
   protected readonly id = uniqueId('beadle-checkbox');
-  protected readonly disabled = signal(false);
+  readonly disabled = model(false);
   private changed: (value: boolean) => void = () => undefined;
   protected touched: () => void = () => undefined;
 

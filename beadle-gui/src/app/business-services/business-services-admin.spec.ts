@@ -53,7 +53,7 @@ describe('BusinessServicesAdmin', () => {
     expect(text(page().querySelector('.list-header h2'))).toBe('Business services');
     expect(text(page().querySelector('.summary'))).toBe('2 business services with 1 product');
     expect(text(page().querySelector('.business-services .section-help'))).toBe(
-      'Every product belongs to one business service, and people choose their business service to see its changes. Only an empty business service can be deleted.',
+      'Business service names must exactly match the names in Active Directory so that users see data in the application within the correct context. Only empty business services can be deleted.',
     );
     expect(headers()).toEqual(['Business service', 'Products', '']);
   });

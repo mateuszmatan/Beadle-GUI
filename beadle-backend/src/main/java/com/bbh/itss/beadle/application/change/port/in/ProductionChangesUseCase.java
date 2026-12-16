@@ -1,6 +1,8 @@
 package com.bbh.itss.beadle.application.change.port.in;
 
+import com.bbh.itss.beadle.application.WithoutTransaction;
 import com.bbh.itss.beadle.domain.change.JiraIssue;
+import com.bbh.itss.beadle.domain.change.JiraProject;
 import com.bbh.itss.beadle.domain.change.JiraVersion;
 import com.bbh.itss.beadle.domain.change.ProductionChange;
 
@@ -23,6 +25,9 @@ public interface ProductionChangesUseCase {
     List<JiraVersion> versions(long productId, String project);
 
     List<JiraIssue> epics(long productId, String fixVersion, String project);
+
+    @WithoutTransaction
+    List<JiraProject> projects();
 
     List<JiraIssue> stories(long productId, String fixVersion, List<String> epicKeys, String project);
 

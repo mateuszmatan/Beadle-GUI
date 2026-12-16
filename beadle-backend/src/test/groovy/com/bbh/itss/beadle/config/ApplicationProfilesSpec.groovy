@@ -3,6 +3,9 @@ package com.bbh.itss.beadle.config
 import org.springframework.boot.builder.SpringApplicationBuilder
 import org.springframework.context.annotation.Configuration
 import org.springframework.core.env.Environment
+import org.springframework.core.env.MapPropertySource
+import org.springframework.core.env.StandardEnvironment
+import spock.lang.Ignore
 import spock.lang.Specification
 
 import static org.springframework.boot.WebApplicationType.NONE
@@ -10,9 +13,7 @@ import static org.springframework.boot.WebApplicationType.NONE
 class ApplicationProfilesSpec extends Specification {
 
     static final Map ORACLE = [DB_URL     : 'jdbc:oracle:thin:@//oracle.bbh.test:1521/BEADLE',
-                               DB_USERNAME: 'BEADLE', DB_PASSWORD: 'secret']
-    static final Map PING = [PING_CLIENT_ID : 'beadle-gui', PING_CLIENT_SECRET: 'not-a-secret',
-                             PING_ISSUER_URI: 'https://ping.bbh.test/as']
+                               DB_USERNAME: 'BEADLE', DB_SCHEMA: 'BEADLE_APP', DB_PASSWORD: 'secret']
 
     def "without a profile Beadle runs locally on port 8081 on H2 in the home folder with demo data"() {
         when:
@@ -39,6 +40,9 @@ class ApplicationProfilesSpec extends Specification {
         env.getProperty('spring.datasource.url') == ORACLE.DB_URL
         env.getProperty('spring.datasource.username') == 'BEADLE'
         env.getProperty('spring.datasource.password') == 'secret'
+        env.getProperty('spring.datasource.hikari.connection-init-sql') == 'ALTER SESSION SET CURRENT_SCHEMA=BEADLE_APP'
+        env.getProperty('spring.liquibase.enabled') == 'false'
+        env.getProperty('spring.jpa.properties.hibernate.default_schema') == 'BEADLE_APP'
         env.getProperty('spring.jpa.hibernate.ddl-auto') == 'validate'
         env.getProperty('spring.liquibase.analytics-enabled') == 'false'
         env.getProperty('beadle.demo-data') == 'false'
@@ -50,6 +54,7 @@ class ApplicationProfilesSpec extends Specification {
         profile | variables            || poolSize | healthDetails | logLevel
         'rd'    | [:]                  || '5'      | null          | 'DEBUG'
         'qc'    | [:]                  || '10'     | null          | null
+        'cte'   | [:]                  || '20'     | null          | null
         'prod'  | [:]                  || '20'     | null          | null
         'prod'  | [DB_POOL_SIZE: '40'] || '40'     | null          | null
     }
@@ -63,7 +68,7 @@ class ApplicationProfilesSpec extends Specification {
         e.message.contains('DB_URL')
 
         where:
-        profile << ['rd', 'qc', 'prod']
+        profile << ['rd', 'qc', 'cte', 'prod']
     }
 
     def "locally Beadle-Internal and Beadle-ProTech answer on ports 8082 and 8083 and no callback is taken without a token"() {
@@ -102,49 +107,21 @@ class ApplicationProfilesSpec extends Specification {
         profile | service   | variable
         'rd'    | 'internal' | 'BEADLE_INTERNAL_URL'
         'qc'    | 'protech'  | 'BEADLE_PROTECH_URL'
+        'cte'   | 'protech'  | 'BEADLE_PROTECH_URL'
         'prod'  | 'internal' | 'BEADLE_INTERNAL_URL'
     }
 
-    def "locally everybody is signed in as BEADLE_SIGNED_IN_USER, without Ping"() {
-        when:
-        def env = environment([], [:])
-
-        then:
-        env.getProperty('beadle.auth.mode') == 'local'
-        env.getProperty('beadle.auth.user') == 'Mateusz Matan'
-        env.getProperty('spring.security.oauth2.client.registration.ping.client-id') == null
-        environment([], [BEADLE_SIGNED_IN_USER: 'Ann Lee']).getProperty('beadle.auth.user') == 'Ann Lee'
-    }
-
-    def "the #profile profile signs people in with Ping as the environment says"() {
-        when:
-        def env = environment([profile], ORACLE + PING)
-
-        then:
-        env.getProperty('beadle.auth.mode') == 'oidc'
-        ['client-id', 'client-secret', 'authorization-grant-type', 'scope'].collect {
-            env.getProperty("spring.security.oauth2.client.registration.ping.$it")
-        } == ['beadle-gui', 'not-a-secret', 'authorization_code', 'openid, profile, email']
-        env.getProperty('spring.security.oauth2.client.provider.ping.issuer-uri') == PING.PING_ISSUER_URI
-        env.getProperty('server.forward-headers-strategy') == 'native'
-
-        when:
-        environment([profile], ORACLE + PING.findAll { it.key != variable })
-                .getProperty("spring.security.oauth2.client.${property}")
-
-        then:
-        def e = thrown(IllegalArgumentException)
-        e.message.contains(variable)
-
-        where:
-        profile | variable             | property
-        'rd'    | 'PING_CLIENT_ID'     | 'registration.ping.client-id'
-        'qc'    | 'PING_CLIENT_SECRET' | 'registration.ping.client-secret'
-        'prod'  | 'PING_ISSUER_URI'    | 'provider.ping.issuer-uri'
-    }
-
     private static Environment environment(List<String> profiles, Map<String, String> variables) {
+        def isolated = new StandardEnvironment()
+        isolated.propertySources.replace(
+            StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+            new MapPropertySource(
+                StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+                ['user.home': System.getProperty('user.home')] as Map<String, Object>))
+        isolated.propertySources.remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME)
+
         def application = new SpringApplicationBuilder(Empty)
+                .environment(isolated)
                 .web(NONE)
                 .logStartupInfo(false)
                 .properties(variables.collectEntries { name, value -> [name, value] } as Map<String, Object>)

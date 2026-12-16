@@ -41,7 +41,7 @@ export class BusinessServicesAdmin {
       numeric: true,
       width: 100,
     },
-    { key: 'actions', header: '', width: 140 },
+    { key: 'actions', header: '', width: 200 },
   ];
   protected readonly empty = computed(
     () => this.businessServices.hasValue() && this.businessServices.value().length === 0,

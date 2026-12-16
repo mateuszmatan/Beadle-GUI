@@ -33,6 +33,8 @@ const FROM_THE_CHANGE: Record<string, string> = {
   start: 'A minute after the installation start',
 };
 
+export const EXCLUDED_FROM_ADMIN_TASK = ['number', 'changeNumber', 'approval', 'approvers', 'installationStart', 'installationEnd'];
+
 const NUMBER = mono('number', 'Number', '', 6, { placeholder: 'Given by ProTech when created' });
 const CHANGE = mono('changeNumber', 'Change number', '', 6);
 const GROUP = line('details.assignmentGroup', 'Assignment group', '', 6, find('assignment-groups'));
@@ -105,7 +107,7 @@ export function taskFields(
       ];
   return inChange
     ? fields
-    : fields.map((field) =>
+    : fields.filter(f=> !EXCLUDED_FROM_ADMIN_TASK.includes(f.key)).map((field) =>
         FROM_THE_CHANGE[field.key]
           ? { ...field, type: 'text', hint: undefined, placeholder: FROM_THE_CHANGE[field.key] }
           : field,

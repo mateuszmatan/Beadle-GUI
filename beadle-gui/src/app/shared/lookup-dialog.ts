@@ -77,9 +77,6 @@ export function openLookup(
           [formControl]="query"
           (keydown.enter)="pickFirst($event)"
         />
-        <beadle-hint
-          >Searches ProTech as you type. Press Enter to choose the first match.</beadle-hint
-        >
       </beadle-form-field>
       @if (results.isLoading()) {
         <beadle-loading />

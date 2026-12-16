@@ -1,5 +1,3 @@
-export const PRODUCT_CODE = /^[A-Z][A-Z0-9_-]{1,49}$/;
-
 export interface FieldProblem {
   field: string;
   message: string;
@@ -33,9 +31,15 @@ export type LookupKind =
   | 'problems'
   | 'clients';
 
+export type UserRole =
+  | 'BEADLE_AUDIT'
+  | 'BEADLE_ADMIN'
+  | 'BEADLE_USER'
+
 export interface SignedInUser {
   name: string;
   email: string | null;
+  roles: UserRole[]
 }
 
 /** What Beadle answers to signing out with Ping: where the browser ends its session at Ping too. */
@@ -45,7 +49,6 @@ export interface SignedOut {
 
 export interface Product {
   id: number;
-  code: string;
   name: string;
   ownerTeam: string | null;
   contactEmail: string | null;
@@ -56,7 +59,6 @@ export interface Product {
 }
 
 export interface ProductRequest {
-  code: string | null;
   name: string;
   businessServiceId: number | null;
   ownerTeam: string | null;

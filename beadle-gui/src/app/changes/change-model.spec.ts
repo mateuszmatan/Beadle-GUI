@@ -40,7 +40,7 @@ describe('change model', () => {
     );
   });
 
-  it('describes the FixVersions and offers the ones matching the typed text', () => {
+  it('describes the Fix Versions and offers the ones matching the typed text', () => {
     const versions = [
       jiraVersion('CERT 4.2', false, '2026-10-20'),
       jiraVersion('CERT 4.3'),
@@ -69,11 +69,10 @@ describe('change model', () => {
     expect(toggled(['A', 'B'], 'A', false)).toEqual(['B']);
   });
 
-  it('names the approvers that are set, the business approver first and the support approver last', () => {
+  it('names the approvers that are set, the business approver first', () => {
     expect(approverNames(changeTemplate())).toEqual([
       'Olivia Bennett',
       'James Carter',
-      'Jane Smith',
     ]);
     expect(
       approverNames(
@@ -82,7 +81,6 @@ describe('change model', () => {
             businessApprover: 'Ann',
             l1Manager: 'Olivia Bennett',
             l2Manager: null,
-            supportApprover: null,
           },
         }),
       ),
@@ -94,7 +92,6 @@ describe('change model', () => {
             l1Manager: null,
             l2Manager: null,
             businessApprover: 'Ann',
-            supportApprover: null,
           },
         }),
       ),

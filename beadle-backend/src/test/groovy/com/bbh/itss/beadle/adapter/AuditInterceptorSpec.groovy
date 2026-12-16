@@ -22,7 +22,9 @@ import com.bbh.itss.beadle.application.change.port.out.JiraPort
 import com.bbh.itss.beadle.application.change.port.out.ProTechLookupPort
 import com.bbh.itss.beadle.application.change.port.out.ProTechPort
 import com.bbh.itss.beadle.application.change.port.out.ProductionChangeRepositoryPort
+import com.bbh.itss.beadle.application.user.UserDepartmentResolver
 import com.bbh.itss.beadle.application.user.port.in.SignedInUserUseCase
+import com.bbh.itss.beadle.application.user.port.out.ActiveDirectoryPort
 import com.bbh.itss.beadle.application.user.port.out.SignedInUserPort
 import com.bbh.itss.beadle.config.UseCaseConfiguration
 import com.bbh.itss.beadle.domain.audit.ActionRecord
@@ -44,6 +46,7 @@ import org.springframework.boot.transaction.autoconfigure.TransactionAutoConfigu
 import org.springframework.context.ApplicationContext
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.TransactionSystemException
+import spock.lang.Shared
 import spock.lang.Specification
 import tools.jackson.databind.DeserializationFeature
 import tools.jackson.databind.json.JsonMapper
@@ -98,6 +101,8 @@ class AuditInterceptorSpec extends Specification {
     ProTechPort proTech = Mock()
     ChangeProductsPort changeProducts = Mock()
     ChangeProfileRepositoryPort profiles = Mock()
+    ActiveDirectoryPort activeDirectoryPort = Mock()
+    @Shared UserDepartmentResolver userDepartmentResolver = Mock()
     ObjectKeyPort keys = Mock()
     JsonMapper strict = JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build()
     ActionHistoryPort history = Mock() {
@@ -126,7 +131,13 @@ class AuditInterceptorSpec extends Specification {
             .withBean(CyberTrackPort, { Mock(CyberTrackPort) } as Supplier<CyberTrackPort>)
             .withBean(ProTechLookupPort, { Mock(ProTechLookupPort) } as Supplier<ProTechLookupPort>)
             .withBean(SignedInUserPort, { { -> signedIn } as SignedInUserPort } as Supplier<SignedInUserPort>)
+            .withBean(ActiveDirectoryPort, { activeDirectoryPort } as Supplier<ActiveDirectoryPort>)
+            .withBean(UserDepartmentResolver, { userDepartmentResolver } as Supplier<UserDepartmentResolver>)
             .withBean(Clock, { Clock.fixed(NOW, ZoneOffset.UTC) } as Supplier<Clock>)
+
+    def setupSpec() {
+      userDepartmentResolver.getAllowedBusinessServices() >> [1L, 2L, 3L, 4L, 5L]
+    }
 
     def "a use case that succeeds writes one SUCCESS row inside its own read-write transaction"() {
         given:
@@ -424,7 +435,7 @@ class AuditInterceptorSpec extends Specification {
         def name = 'N' * 40_000
 
         when:
-        use(ProductsUseCase) { it.create(new ProductCommand('CERT', name, null, null, null, null)) }
+        use(ProductsUseCase) { it.create(new ProductCommand(name, null, null, null, null)) }
 
         then:
         thrown(InvalidRequestException)
@@ -432,11 +443,9 @@ class AuditInterceptorSpec extends Specification {
             action() == PRODUCT_CREATED
             outcome() == FAILURE
             objectType() == PRODUCT
-            objectId() == null
-            objectKey() == 'CERT'
             message().startsWith('name is too long')
             message().endsWith("; businessServiceId choose the product's business service")
-            details() == '{"command":{"code":"CERT","name":"' + name + '","businessServiceId":null,"ownerTeam":null,' +
+            details() == '{"command":{"name":"' + name + '","businessServiceId":null,"ownerTeam":null,' +
                     '"contactEmail":null,"version":null}}'
         }
     }

@@ -50,11 +50,9 @@ describe('AdminPage', () => {
     await harness.navigateByUrl('/admin/business-services');
 
     expect(text(page().querySelector('h1'))).toBe('Beadle Admin');
-    expect(text(page().querySelector('.page-header .page-description'))).toBe(
-      "Business services, products and each product's change template: the answers every new change of the product starts with.",
-    );
+
     expect(page().querySelector('nav.tab-bar')?.getAttribute('aria-label')).toBe('Beadle Admin');
-    expect(tabs().map(text)).toEqual(['Business services', 'Products']);
+    expect(tabs().map(text)).toEqual(['Business services', 'Product templates']);
     expect(tabs().map((link) => link.getAttribute('href'))).toEqual([
       '/admin/business-services',
       '/admin/products',
@@ -65,7 +63,7 @@ describe('AdminPage', () => {
 
   it.each([
     ['/admin/business-services', 'Business services'],
-    ['/admin/products', 'Products'],
+    ['/admin/products', 'Product templates'],
   ])('marks the tab of %s as the current page', async (url, label) => {
     await harness.navigateByUrl(url);
 
@@ -78,7 +76,7 @@ describe('AdminPage', () => {
     await harness.navigateByUrl('/admin');
 
     expect(TestBed.inject(Router).url).toBe('/admin/products');
-    expect(active()).toEqual(['Products']);
+    expect(active()).toEqual(['Product templates']);
   });
 
   it('moves the mark to the tab that is clicked', async () => {

@@ -15,7 +15,7 @@ public record Product(Long id, ProductDetails details, long version, Instant upd
 
     public Product change(Long expectedVersion, ProductDetails changed, ProductDirectory directory) {
         requireReadAt(expectedVersion, version);
-        ProductDetails kept = new ProductDetails(details.code(), changed.name(), changed.ownerTeam(),
+        ProductDetails kept = new ProductDetails(changed.name(), changed.ownerTeam(),
                 changed.contactEmail(), changed.businessServiceId());
         return new Product(id, checked(id, kept, directory), version, updatedAt);
     }

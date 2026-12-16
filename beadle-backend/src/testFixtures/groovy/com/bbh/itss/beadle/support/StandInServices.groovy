@@ -20,6 +20,7 @@ class StandInServices extends RecordingHttpServer {
 
     static final List<String> RELEASE_APPROVERS = ['Rebecca Lawson', 'Thomas Ashby']
     static final List<String> TASK_APPROVERS = ['Jane Smith']
+    static final String SUPPORT_APPROVER = 'Jane Smith'
     static final Map<String, List<Map>> LOOKUPS = [
             'users'              : ['Mateusz Matan', 'Jane Smith', 'Olivia Bennett', 'James Carter', 'Rebecca Lawson',
                                     'Thomas Ashby', 'Emma Brooks', 'Ann Lee', 'Grace Turner'].collect {
@@ -128,7 +129,7 @@ class StandInServices extends RecordingHttpServer {
     private synchronized Map issued(Map draft) {
         String number = 'CHG' + String.format('%07d', ++numbers)
         String link = ChangeFixtures.changeUrl(number)
-        changes[number] = draft + [number: number, url: link]
+        changes[number] = supported(draft, SUPPORT_APPROVER) + [number: number, url: link]
         [number: number, url: link]
     }
 
@@ -158,8 +159,24 @@ class StandInServices extends RecordingHttpServer {
         }
         List<String> listed = tasks*.number
         tasks += known.values().findAll { !(it.number in listed) }.collect { it + [state: 'CANCELED'] }
-        stored.putAll(change.subMap('shortDescription', 'description', 'schedule', 'template') + [tasks: tasks])
+        String supportApprover = ((stored.template as Map)?.approvers as Map)?.supportApprover
+        stored.putAll(
+            supported(change.subMap('shortDescription', 'description', 'schedule', 'template'), supportApprover)
+            + [tasks: tasks])
         true
+    }
+
+    private static Map supported(Map change, String supportApprover) {
+      Map template = change.template as Map
+      if (template == null) {
+        return change
+      }
+      Map approvers = (template.approvers ?: [:]) as Map
+      List<Map> approvals = (change.approvals ?: []) as List<Map>
+      change + [template: template + [approvers: approvers + [supportApprover: supportApprover]]] +
+        (change.containsKey('approvals')
+          ? [approvals: approvals.collect { it.role == 'SUPPORT' ? it + [approver: supportApprover] : it }]
+          : [:])
     }
 
     private synchronized List<String> reminded(String number, Map approval) {

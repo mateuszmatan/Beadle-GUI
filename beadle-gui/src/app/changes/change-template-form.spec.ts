@@ -2,7 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { changeOptions, changeSchedule, changeTemplate } from '../testing/change-fixtures';
-import { fieldOf, inputOf, text } from '../testing/dom';
+import { fieldOf, inputOf, selectOf, text } from '../testing/dom';
+import { JIRA_KEY_ERROR } from './change-template-model';
 import { scheduleForm } from './change-schedule-model';
 import { ChangeTemplateForm } from './change-template-form';
 import { TemplateForm, templateForm } from './change-template-model';
@@ -39,14 +40,18 @@ describe('ChangeTemplateForm', () => {
     template = changeTemplate(),
   ) {
     form = templateForm(template);
+    const resolved = inputs(form);
     fixture = TestBed.createComponent(ChangeTemplateForm);
     fixture.componentRef.setInput('form', form);
-    Object.entries(inputs(form)).forEach(([name, value]) =>
+    Object.entries(resolved).forEach(([name, value]) =>
       fixture.componentRef.setInput(name, value),
     );
     fixture.detectChanges();
     await settle();
     http.expectOne('/api/changes/options').flush(changeOptions());
+    if (resolved['admin'] === true) {
+      http.expectOne('/api/products/jira/projects').flush([{ key: 'CERT' }]);
+    }
     await settle();
     await settle();
   }
@@ -64,14 +69,10 @@ describe('ChangeTemplateForm', () => {
       'Risk assessment',
       'Secure coding',
     ]);
-    expect(leadOf('Jira')).toBe('The Jira project the epics and stories of a release come from.');
-    expect(leadOf('Schedule')).toBe(
-      'A new change is planned on the release date of its FixVersion (the Jira release it delivers) while that date is ahead, otherwise on the next day, at this start time in local time.',
-    );
-    expect(inputOf(page(), 'Jira project').value).toBe('CERT');
-    expect(inputOf(page(), 'Installation start').value).toBe('18:00');
+    expect(text(selectOf(page(), 'Jira project').selectedOptions[0])).toBe('CERT');
+    expect(inputOf(page(), 'Installation start time').value).toBe('18:00');
     expect(fieldOf(page(), 'Change number')).toBeNull();
-    expect(fieldOf(page(), 'Installation hours')).not.toBeNull();
+    expect(fieldOf(page(), 'Installation duration (hours)')).not.toBeNull();
   });
 
   it('shows the edit page the facts of the change and its schedule instead of the defaults', async () => {
@@ -82,9 +83,6 @@ describe('ChangeTemplateForm', () => {
 
     expect(titles()).not.toContain('Jira');
     expect(titles()).toHaveLength(7);
-    expect(leadOf('Schedule')).toBe(
-      'When the change is installed, validated and first used, and whether it brings downtime.',
-    );
     expect(inputOf(page(), 'Change number').value).toBe('CHG0012345');
     expect(fieldOf(page(), 'Jira project')).toBeNull();
     expect(inputOf(page(), 'Installation start').type).toBe('datetime-local');
@@ -98,9 +96,9 @@ describe('ChangeTemplateForm', () => {
     await settle();
 
     expect(text(fieldOf(page(), 'Jira project')?.querySelector('beadle-error'))).toBe(
-      '1 to 10 letters, digits or _, starting with a letter',
+      JIRA_KEY_ERROR,
     );
-    expect(text(fieldOf(page(), 'Installation start')?.querySelector('beadle-error'))).toBe(
+    expect(text(fieldOf(page(), 'Installation start time')?.querySelector('beadle-error'))).toBe(
       'Required',
     );
   });

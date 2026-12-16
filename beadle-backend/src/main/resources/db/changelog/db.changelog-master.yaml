@@ -17,3 +17,15 @@ databaseChangeLog:
   - include:
       file: oracle/006-change-created.sql
       relativeToChangelogFile: true
+  - include:
+      file: oracle/007-drop-columns.sql
+      relativeToChangelogFile: true
+  - include:
+      file: oracle/008-template-support-approver.sql
+      relativeToChangelogFile: true
+  - include:
+      file: oracle/009-add-downtime-duration.sql
+      relativeToChangelogFile: true
+  - include:
+      file: oracle/010-product-drop-code.sql
+      relativeToChangelogFile: true

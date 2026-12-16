@@ -6,6 +6,7 @@ import {
   filled,
   flag,
   integer,
+  decimalHours,
   removeItem,
   sent,
   text,
@@ -23,7 +24,7 @@ import { fits } from './change-model';
 import { FieldProblem } from '../core/models';
 
 export const JIRA_KEY = /^\s*[A-Za-z][A-Za-z0-9_]{0,9}\s*$/;
-export const JIRA_KEY_ERROR = '1 to 10 letters, digits or _, starting with a letter';
+export const JIRA_KEY_ERROR = 'Cannot connect to JIRA';
 export const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const TIME_ERROR = 'A time like 18:00';
 export const MAX_PRIVILEGED_USERS = 7;
@@ -74,9 +75,9 @@ export function templateForm(template: ChangeTemplate) {
       businessApprover: text(approvers.businessApprover, fits(200)),
       l1Manager: text(approvers.l1Manager, fits(200)),
       l2Manager: text(approvers.l2Manager, fits(200)),
-      supportApprover: text(approvers.supportApprover, fits(200)),
     }),
     downtime: flag(template.downtime),
+    downtimeDuration: decimalHours(template.downtimeDuration ?? 1, 0, 168),
     timing: new FormGroup({
       installationStart: text(timing.installationStart, filled, Validators.pattern(TIME)),
       installationHours: integer(timing.installationHours, 1, 72, Validators.required),
@@ -118,6 +119,11 @@ export function templateForm(template: ChangeTemplate) {
   configurationItem.valueChanges
     .pipe(startWith(configurationItem.value), distinctUntilChanged(), skip(1))
     .subscribe(() => directBusinessService.setValue(''));
+  form.controls.downtime.valueChanges.subscribe((downtime) => {
+    if (!downtime) {
+      form.controls.downtimeDuration.setValue(null);
+    }
+  })
   return form;
 }
 

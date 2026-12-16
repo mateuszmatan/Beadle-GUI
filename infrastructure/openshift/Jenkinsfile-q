@@ -1,0 +1,95 @@
+library identifier: 'fas-jenkins-pipeline-shared@main',
+retriever: modernSCM([
+    $class: 'GitSCMSource',
+    credentialsId: 'sy-fnda-iab-cicd-ocsbitbucket',
+    remote: 'http://rdtools.testbbh.com:7990/scm/fmtt/fas-jenkins-pipeline-shared.git'
+])
+
+properties([
+    parameters([
+        string(name: 'deployVersion', defaultValue: '', description: ''),
+        string(name: 'deployEnvironment', defaultValue: '', description: '')
+    ])
+])
+
+openshift.withCluster() {
+
+    node('jenkins-agent-skopeo') {
+        def deployVersion = params.deployVersion?.trim()
+
+        // Required by the BAD IAB team scripts: they pass the MUT2T region as 'rd',
+        // while the namespace suffix is the single env letter 'r'
+        def deployEnvironment = (params.deployEnvironment == 'rd') ? 'r' : params.deployEnvironment?.trim()
+        def allowedDeployEnvironments = ['d', 'r', 'q', 'c', 'p']
+
+        stage('initial checks') {
+
+            if (!deployVersion) {
+                currentBuild.result = 'ABORTED'
+                error('deployVersion not set')
+            }
+
+            if (!deployEnvironment) {
+                currentBuild.result = 'ABORTED'
+                error('deployEnvironment not set')
+            }
+
+            if (!allowedDeployEnvironments.contains(deployEnvironment)) {
+                currentBuild.result = 'ABORTED'
+                error("Invalid deployEnvironment '${deployEnvironment}'. Allowed values: ${allowedDeployEnvironments.join(', ')}")
+            }
+        }
+
+        echo "Deploying ver: $deployVersion to: $deployEnvironment region"
+
+        stage('Git checkout') {
+            checkout scm
+        }
+
+        /****************
+        * Parameters
+        ****************/
+
+        def appName = 'beadle-gui'
+        def openshiftDir = 'infrastructure/openshift'
+        def projectDeployment = "is-itss-bd-$deployEnvironment"
+        def qcDockerRepoPush = "qclnexusrp.testbbh.com:6053/${appName}"
+        def qcDockerRepoPull = "qclnexusrp.testbbh.com:4440/${appName}"
+
+        def buildTag
+        def dockerSha256Id
+
+        /****************
+        * Pipeline
+        ****************/
+
+        stage('Tag in Nexus') {
+
+            //Add tag: $deployEnvironment
+            openshiftHelper.copyImage("$qcDockerRepoPush:$deployVersion", "$qcDockerRepoPush:$deployEnvironment")
+
+            //Read image info
+            def inspectJson = openshiftHelper.inspectImage("$qcDockerRepoPull:$deployVersion")
+
+            //Deploy the image tagged '$deployEnvironment' if the label is missing
+            buildTag = inspectJson['Labels']['com.bbh.image.build'] ?: deployEnvironment
+
+            //Get docker id to verify image stream sync before rollout
+            dockerSha256Id = inspectJson['Digest']
+        }
+
+        stage('Deploy') {
+            backendPipeline.deployWithKustomization([
+                appName: appName,
+                projectDeployment: projectDeployment,
+                workingDir: openshiftDir,
+                gitCommitId: pipelineHelper.getGitCommitId(),
+                buildTag: buildTag,
+                dockerSha256Id: dockerSha256Id,
+                qcDockerRepoPull: qcDockerRepoPull,
+                openshift: openshift,
+                openshiftHelper: openshiftHelper
+            ])
+        }
+    }
+}

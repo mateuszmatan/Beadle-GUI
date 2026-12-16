@@ -6,6 +6,7 @@ import com.bbh.itss.beadle.application.change.port.in.LookupsUseCase
 import com.bbh.itss.beadle.application.change.port.in.ProductionChangesUseCase
 import com.bbh.itss.beadle.application.change.port.out.ChangeProductsPort
 import com.bbh.itss.beadle.application.change.port.out.ChangeProfileRepositoryPort
+import com.bbh.itss.beadle.application.user.UserDepartmentResolver
 import com.bbh.itss.beadle.domain.change.ChangeProfile
 import org.springframework.test.web.servlet.MockMvc
 import spock.lang.Specification
@@ -29,8 +30,11 @@ class ChangeProfileRequestValidationSpec extends Specification {
     ChangeProductsPort products = Stub() {
         get(_) >> changeProduct()
     }
+    UserDepartmentResolver userDepartmentResolver = Stub() {
+      getAllowedBusinessServices() >> [1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L]
+    }
     MockMvc mvc = standaloneSetup(new ChangeController(Mock(ProductionChangesUseCase),
-            new ChangeProfileService(profiles, products), Mock(ChangeOptionsUseCase), Mock(LookupsUseCase)))
+            new ChangeProfileService(profiles, products, userDepartmentResolver), Mock(ChangeOptionsUseCase), Mock(LookupsUseCase)))
             .setControllerAdvice(new ApiExceptionHandler(Mock(RefusedRequests)), new NormalizedRequestBodies())
             .build()
 

@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.ServletRequestBindingException;
@@ -57,8 +58,8 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(NOT_FOUND, "Not found", e.getMessage());
     }
 
-    @ExceptionHandler(SecurityException.class)
-    ProblemDetail forbidden(SecurityException e) {
+    @ExceptionHandler({SecurityException.class, AccessDeniedException.class})
+    ProblemDetail forbidden(RuntimeException e) {
         return problem(FORBIDDEN, "Forbidden", e.getMessage());
     }
 

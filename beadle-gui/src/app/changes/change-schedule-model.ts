@@ -1,6 +1,6 @@
 import { FormControl, FormGroup, ValidatorFn, Validators } from '@angular/forms';
 import { setEnabled, text } from '../shared/form-controls';
-import { ChangeSchedule, ChangeTiming } from './change-api';
+import {ChangeSchedule, ChangeTemplate, ChangeTiming} from './change-api';
 import { isoDate, timeOf } from './change-model';
 import { FieldProblem } from '../core/models';
 
@@ -124,7 +124,7 @@ export function plannedDay(releaseDate: string | null, start: string, now = new 
     : isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
 }
 
-export function plannedInput(day: string, timing: TimingInput): ScheduleInput {
+export function plannedInput(day: string, timing: TimingInput, downtimeHours: ChangeTemplate['downtimeDuration']): ScheduleInput {
   const start = day && timing.installationStart ? `${day}T${timing.installationStart}` : '';
   const validationStart = localEnd(start, timing.installationHours);
   return {
@@ -134,7 +134,7 @@ export function plannedInput(day: string, timing: TimingInput): ScheduleInput {
     validationHours: timing.validationHours,
     firstUsage: localEnd(validationStart, timing.validationHours),
     downtimeStart: start,
-    downtimeHours: timing.installationHours,
+    downtimeHours: downtimeHours,
   };
 }
 

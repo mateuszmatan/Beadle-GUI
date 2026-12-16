@@ -41,11 +41,6 @@ class ProductPersistenceAdapter implements ProductRepositoryPort {
     }
 
     @Override
-    public Optional<ProductIdentity> findProductByCode(String code) {
-        return products.findByCodeIgnoreCase(code).map(ProductPersistenceAdapter::identity);
-    }
-
-    @Override
     public Optional<ProductIdentity> findProductByName(String name) {
         return products.findByNameIgnoreCase(name).map(ProductPersistenceAdapter::identity);
     }

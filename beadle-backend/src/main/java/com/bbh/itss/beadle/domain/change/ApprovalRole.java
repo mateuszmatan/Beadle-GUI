@@ -9,8 +9,8 @@ import java.util.function.Function;
 @RequiredArgsConstructor
 public enum ApprovalRole {
     BUSINESS("business approver", Approvers::businessApprover),
-    L1("L1 approver", Approvers::l1Manager),
-    L2("L2 approver", Approvers::l2Manager),
+    L1("Level 1 manager", Approvers::l1Manager),
+    L2("Level 2 manager", Approvers::l2Manager),
     SUPPORT("support approver", Approvers::supportApprover);
 
     @Getter

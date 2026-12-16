@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+
+patches:
+  - path: deployment-patch.yaml
+    target:
+      kind: Deployment
+      name: beadle-gui
+  - path: route-patch.yaml
+    target:
+      kind: Route
+      name: beadle-gui
+
+configMapGenerator:
+  - name: beadle-gui
+    behavior: merge
+    envs:
+      - env.properties

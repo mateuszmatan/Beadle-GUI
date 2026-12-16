@@ -4,12 +4,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { BusinessService, Product } from '../core/models';
+import {BusinessService, Product, SignedInUser} from '../core/models';
 import { buttonOf, gridCell, gridHeaders, gridRows, settleGrid, text, toast } from '../testing/dom';
 import { businessService, product } from '../testing/fixtures';
 import { ChangeProfileSummary } from '../changes/change-api';
 import { ProductsPage } from './products-page';
-import { ProductDialog } from './product-dialog';
+import {signal} from '@angular/core';
+import {CurrentUserService} from '../core/current-user.service';
 
 describe('ProductsPage', () => {
   let fixture: ComponentFixture<ProductsPage>;
@@ -23,7 +24,6 @@ describe('ProductsPage', () => {
   });
   const payments = product({
     id: 2,
-    code: 'PAYHUB',
     name: 'Payments Hub',
     ownerTeam: null,
     businessServiceId: 5,
@@ -37,9 +37,12 @@ describe('ProductsPage', () => {
   };
 
   beforeEach(() => {
+    const currentUserMock = {
+      hasAny: () => true
+    };
     TestBed.configureTestingModule({
       imports: [ProductsPage],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), {provide: CurrentUserService, useValue: currentUserMock}],
     });
     http = TestBed.inject(HttpTestingController);
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -92,22 +95,22 @@ describe('ProductsPage', () => {
       'Corporate Technology',
       'Fund Services',
     ]);
-    expect(text(card('Corporate Technology').querySelector('.tally'))).toBe('1 product');
+    expect(text(card('Corporate Technology').querySelector('.tally'))).toBe('1 product template');
     expect(text(page().querySelector('.count'))).toBe('2 products in 2 business services');
     expect(gridHeaders(card('Fund Services'))).toEqual([
-      'Product',
+      'Product template',
       'Owner team',
       'Change template',
     ]);
     expect(rowOf('CertScanner').classList).toContain('clickable');
     expect(cells('CertScanner')).toEqual([
-      'CertScannerCERT',
+      'CertScanner',
       'Technology Architecture',
       'Filled in · saved 2 days ago',
     ]);
-    expect(cells('Payments Hub')).toEqual(['Payments HubPAYHUB', '–', 'Not filled in yet']);
+    expect(cells('Payments Hub')).toEqual(['Payments Hub', '–', 'Not filled in yet']);
     expect(text(page().querySelector('.tab-help'))).toBe(
-      'Open a product to see its details and fill in its change template. Until then, its new changes start with values suggested from its name, code and owner team.',
+      'Data defined in the product template will be used as default values when creating a new change.',
     );
     expect(rowOf('CertScanner').querySelector('a')?.getAttribute('href')).toBe('/admin/products/1');
 
@@ -129,7 +132,7 @@ describe('ProductsPage', () => {
       'The products are listed, but the state of their change templates could not be loaded. The change templates are not available',
     );
     expect(text(gridCell(rowOf('CertScanner'), 'template'))).toBe('Unknown');
-    expect(cells('Payments Hub')).toEqual(['Payments HubPAYHUB', '–', 'Unknown']);
+    expect(cells('Payments Hub')).toEqual(['Payments Hub', '–', 'Unknown']);
 
     buttonOf(page().querySelector('.banner')!, 'Try again').click();
     fixture.detectChanges();
@@ -147,12 +150,12 @@ describe('ProductsPage', () => {
     const unassigned = cards().at(-1)!;
 
     expect(text(unassigned.querySelector('h2'))).toBe('No business service');
-    expect(text(unassigned.querySelector('.tally'))).toBe('1 product');
+    expect(text(unassigned.querySelector('.tally'))).toBe('1 product template');
     expect(text(unassigned.querySelector('.hint'))).toBe(
       'Open each product and choose its business service with Edit details.',
     );
     expect(text(card('Fund Services').querySelector('.no-products'))).toBe(
-      'No products in Fund Services yet.',
+      'No product templates in Fund Services yet.',
     );
     expect(text(page().querySelector('.count'))).toBe(
       '1 product in 2 business services · 1 without a business service',
@@ -207,23 +210,12 @@ describe('ProductsPage', () => {
     await load();
     const created = product({ id: 7, name: 'Trade Archive' });
     const open = vi.spyOn(TestBed.inject(Dialog), 'open');
-    [undefined, created].forEach((result) =>
-      open.mockReturnValueOnce({ closed: of(result) } as unknown as DialogRef<unknown>),
-    );
+    open.mockReturnValueOnce({ closed: of(created) } as unknown as DialogRef<unknown>)
 
-    buttonOf(page().querySelector('.toolbar')!, 'Add product').click();
-    expect(open.mock.calls[0][0]).toBe(ProductDialog);
-    expect(open.mock.calls[0][1]?.data).toEqual({
-      businessServices: [businessService(), fundServices],
-      businessServiceId: null,
-      product: null,
-    });
-    expect(navigate).not.toHaveBeenCalled();
-
-    const addToFund = buttonOf(card('Fund Services'), 'Add product');
+    const addToFund = buttonOf(card('Fund Services'), 'Add product template');
     expect(addToFund.getAttribute('aria-label')).toBe('Add product to Fund Services');
     addToFund.click();
-    expect(open.mock.calls[1][1]?.data).toMatchObject({ businessServiceId: 5 });
+    expect(open.mock.calls[0][1]?.data).toMatchObject({ businessServiceId: 5 });
     await fixture.whenStable();
     expect(snack()).toContain('Trade Archive added. Fill in its change template next.');
     expect(navigate).toHaveBeenCalledWith(['/admin/products', 7]);

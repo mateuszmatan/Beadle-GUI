@@ -9,8 +9,6 @@ import spock.lang.Requires
 import spock.lang.Shared
 import spock.lang.Specification
 
-import java.net.CookieManager
-
 import static java.net.URLEncoder.encode
 import static java.nio.charset.StandardCharsets.UTF_8
 
@@ -35,8 +33,9 @@ class BeadleSmokeSpec extends Specification {
         if (!baseUrl) {
             String services = StandInServices.SHARED.url
             started = new SpringApplicationBuilder(BeadleApplication).profiles('local')
-                    .run('--server.port=0', '--beadle.demo-data=true', "--beadle.services.internal.url=$services",
-                            "--beadle.services.protech.url=$services",
+                    .run('--server.port=0', '--auth2.noAuth=true', '--auth2.endpoints.mock-user.enabled=true', '--auth2.properties.userProfile.webId=a123456',
+                      '--beadle.demo-data=true', "--beadle.services.internal.url=$services",
+                            "--beadle.services.protech.url=$services", '--auth2.properties.userProfile.productPermissions=BEADLE_ADMIN',
                             '--DB_URL=jdbc:h2:mem:beadle-smoke;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1')
             baseUrl = "http://localhost:${started.environment.getProperty('local.server.port')}"
         }
@@ -49,16 +48,18 @@ class BeadleSmokeSpec extends Specification {
 
     def "Beadle is healthy, names the signed-in user and refuses a callback without the service token"() {
         when:
-        def health = new BeadleClient(api.baseUrl, new CookieManager()).get('/actuator/health')
+        def manager = new CookieManager()
+        def health = new BeadleClient(api.baseUrl, manager).get('/actuator/health')
         def me = api.get('/api/me')
+        def xsrfToken = manager.cookieStore.cookies.find{it.name=="XSRF-TOKEN"}?.value
 
         then:
         health.status == 200
         health.json.status == 'UP'
         me.status == 200
-        me.json.keySet() == ['name', 'email'] as Set
-        !started || me.json == [name: 'Mateusz Matan', email: null]
-        api.post('/api/callbacks/protech', [number: 'CHG0000001', event: 'STATE_CHANGED']).status == 401
+        me.json.keySet() == ['name', 'email', 'roles'] as Set
+        !started || me.json == [name: 'a123456', email: null, roles: ['BEADLE_ADMIN']]
+        api.post('/api/callbacks/protech', [number: 'CHG0000001', event: 'STATE_CHANGED'], xsrfToken).status == 401
     }
 
     def "the products, the business services and the changes answer"() {

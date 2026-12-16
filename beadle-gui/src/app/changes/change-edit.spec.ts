@@ -98,7 +98,6 @@ describe('ChangeEdit', () => {
     expect([...page().querySelectorAll('h2')].map(text)).toEqual([
       'ProTech fields',
       'Change tasks',
-      'Text sent to ProTech',
     ]);
     expect(inputOf(texts(), 'Short description').value).toBe('CertScanner CERT 4.2: Expiry alerts');
     expect(

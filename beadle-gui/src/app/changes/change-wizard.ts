@@ -88,6 +88,7 @@ import {
 import { IntegrationNote } from './integration-note';
 import { SecureCodingFields } from './secure-coding-form';
 import { SecureCodingForm, secureCodingForm, secureCodingRequest } from './secure-coding-model';
+import {CurrentUserService} from '../core/current-user.service';
 
 type StepKey = SectionKey | 'review' | 'tasks' | 'ticket' | 'created';
 
@@ -172,6 +173,7 @@ export interface WizardDraft {
   styleUrl: './change-wizard.scss',
 })
 export class ChangeWizard implements HasUnsavedChanges, KeepsDraft {
+  protected readonly currentUser = inject(CurrentUserService);
   readonly draftName = WIZARD_DRAFT;
 
   private readonly changesApi = inject(ChangesApi);
@@ -198,9 +200,11 @@ export class ChangeWizard implements HasUnsavedChanges, KeepsDraft {
   protected readonly checked = signal(false);
 
   private readonly myBusinessService = inject(MyBusinessService);
-  protected readonly businessServiceId = new FormControl(
-    this.myBusinessService.businessServiceId(),
-  );
+  protected readonly canChangeBusinessService = this.currentUser.hasAny('BEADLE_ADMIN', 'BEADLE_AUDIT');
+  protected readonly businessServiceId = new FormControl({
+      value: this.myBusinessService.businessServiceId(),
+      disabled: !this.canChangeBusinessService
+  });
   protected readonly productId = new FormControl<number | null>(null);
   protected readonly chosenBusinessService = toSignal(this.businessServiceId.valueChanges, {
     initialValue: this.businessServiceId.value,
@@ -219,6 +223,7 @@ export class ChangeWizard implements HasUnsavedChanges, KeepsDraft {
       ),
     { initialValue: [] },
   );
+  protected readonly initialServiceId = computed(() => this.businessServices()?.[0]?.id ?? null);
   protected readonly productsError = signal<string | null>(null);
   private readonly catalogue = toSignal(
     this.productsApi.list().pipe(
@@ -423,6 +428,11 @@ export class ChangeWizard implements HasUnsavedChanges, KeepsDraft {
         }
       });
     });
+    effect(() => {
+      if (!this.canChangeBusinessService) {
+        this.businessServiceId.setValue(this.initialServiceId())
+      }
+    })
     if (this.resuming) {
       this.reopen(this.resuming);
     }
@@ -728,16 +738,16 @@ export class ChangeWizard implements HasUnsavedChanges, KeepsDraft {
 
   private scopeProblem(): string | null {
     if (!this.fixVersion.value.trim() || this.fixVersion.invalid) {
-      return 'Enter the FixVersion of the release';
+      return 'Enter the Fix Version of the release';
     }
     if (this.fixVersion.value.trim() !== this.searched()) {
-      return 'Find the epics of this FixVersion';
+      return 'Find the epics of this Fix Version';
     }
     if (this.epics.isLoading() || this.stories.isLoading()) {
       return 'Wait until the epics and stories are loaded';
     }
     if (this.epics.error() || this.stories.error()) {
-      return 'The epics and stories of this FixVersion could not be loaded';
+      return 'The epics and stories of this Fix Version could not be loaded';
     }
     return this.epicKeys().length ? null : 'Choose at least one epic';
   }
@@ -776,8 +786,9 @@ export class ChangeWizard implements HasUnsavedChanges, KeepsDraft {
 
   private suggestSchedule(): void {
     const timing = this.details()!.controls.timing.getRawValue();
+    const downtimeDuration = this.details()!.controls.downtimeDuration.getRawValue();
     const releaseDate = this.knownVersion(this.searched())?.releaseDate ?? null;
-    const planned = plannedInput(plannedDay(releaseDate, timing.installationStart ?? ''), timing);
+    const planned = plannedInput(plannedDay(releaseDate, timing.installationStart ?? ''), timing, downtimeDuration ?? 0);
     const schedule = this.schedule()!;
     const start = schedule.controls.installationStart.value;
     const kept =

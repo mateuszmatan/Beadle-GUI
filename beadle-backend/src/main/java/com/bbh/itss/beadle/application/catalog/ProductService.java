@@ -8,6 +8,9 @@ import com.bbh.itss.beadle.application.catalog.port.in.ProductView;
 import com.bbh.itss.beadle.application.catalog.port.in.ProductsUseCase;
 import com.bbh.itss.beadle.application.catalog.port.out.BusinessServiceRepositoryPort;
 import com.bbh.itss.beadle.application.catalog.port.out.ProductRepositoryPort;
+import com.bbh.itss.beadle.application.user.IsAdmin;
+import com.bbh.itss.beadle.application.user.IsAdminOrUser;
+import com.bbh.itss.beadle.application.user.UserDepartmentResolver;
 import com.bbh.itss.beadle.domain.catalog.BusinessService;
 import com.bbh.itss.beadle.domain.catalog.Product;
 import com.bbh.itss.beadle.domain.catalog.ProductDetails;
@@ -19,7 +22,6 @@ import java.util.Map;
 import static com.bbh.itss.beadle.domain.audit.Action.PRODUCT_CREATED;
 import static com.bbh.itss.beadle.domain.audit.Action.PRODUCT_DELETED;
 import static com.bbh.itss.beadle.domain.audit.Action.PRODUCT_UPDATED;
-import static com.bbh.itss.beadle.domain.catalog.ProductCode.suggest;
 import static com.bbh.itss.beadle.domain.shared.Failures.notFound;
 import static com.bbh.itss.beadle.domain.shared.Text.matches;
 import static java.lang.String.CASE_INSENSITIVE_ORDER;
@@ -32,32 +34,39 @@ public class ProductService implements ProductsUseCase {
 
     private final ProductRepositoryPort products;
     private final BusinessServiceRepositoryPort businessServices;
+    private final UserDepartmentResolver userDepartmentResolver;
 
     @Override
     @ReadOnly
+    @IsAdminOrUser
     public List<ProductView> list(String search) {
+        List<Long> allowedServices = userDepartmentResolver.getAllowedBusinessServices();
         Map<Long, String> names = businessServiceNames();
         return products.findAll().stream()
+                 .filter(pr -> allowedServices.contains(pr.details().businessServiceId()))
                 .map(product -> view(product, names))
-                .filter(view -> matches(search, view.name(), view.code(), view.ownerTeam(), view.businessServiceName()))
+                .filter(view -> matches(search, view.name(), view.ownerTeam(), view.businessServiceName()))
                 .sorted(comparing(ProductView::name, CASE_INSENSITIVE_ORDER))
                 .toList();
     }
 
     @Override
     @ReadOnly
+    @IsAdmin
     public ProductView get(long id) {
         return view(find(id), businessServiceNames());
     }
 
     @Override
     @Audited(PRODUCT_CREATED)
+    @IsAdmin
     public ProductView create(ProductCommand command) {
         return view(products.save(Product.create(command.details(), products)), businessServiceNames());
     }
 
     @Override
     @Audited(PRODUCT_UPDATED)
+    @IsAdmin
     public ProductView update(long id, ProductCommand command) {
         Product changed = find(id).change(command.version(), command.details(), products);
         return view(products.save(changed), businessServiceNames());
@@ -65,15 +74,10 @@ public class ProductService implements ProductsUseCase {
 
     @Override
     @Audited(PRODUCT_DELETED)
+    @IsAdmin
     public void delete(long id) {
         find(id);
         products.delete(id);
-    }
-
-    @Override
-    @ReadOnly
-    public String suggestCode(String name) {
-        return suggest(name, products);
     }
 
     private Product find(long id) {
@@ -86,7 +90,7 @@ public class ProductService implements ProductsUseCase {
 
     private static ProductView view(Product product, Map<Long, String> businessServiceNames) {
         ProductDetails details = product.details();
-        return new ProductView(product.id(), details.code(), details.name(), details.ownerTeam(),
+        return new ProductView(product.id(), details.name(), details.ownerTeam(),
                 details.contactEmail(), details.businessServiceId(),
                 businessServiceNames.get(details.businessServiceId()), product.version(), product.updatedAt());
     }

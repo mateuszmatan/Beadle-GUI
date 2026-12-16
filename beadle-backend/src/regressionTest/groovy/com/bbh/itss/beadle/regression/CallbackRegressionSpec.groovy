@@ -33,9 +33,9 @@ class CallbackRegressionSpec extends ChangeRegressionSpecification {
                 .unique() == ['system']
 
         when:
-        def missing = api.post('/api/callbacks/protech', [number: created.number, event: 'TASK_CHANGED'])
+        def missing = api.post('/api/callbacks/protech', [number: created.number, event: 'TASK_CHANGED'], token)
         def wrong = api.post('/api/callbacks/internal', [system: 'CYBERTRACK', key: 'SCP-1'],
-                [Authorization: 'Bearer not-the-token'])
+                [Authorization: 'Bearer not-the-token'], token)
 
         then:
         [missing, wrong]*.status == [401, 401]

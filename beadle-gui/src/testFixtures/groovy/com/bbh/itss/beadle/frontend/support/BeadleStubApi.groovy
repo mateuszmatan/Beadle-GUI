@@ -154,7 +154,7 @@ class BeadleStubApi {
     void installSignIn() {
         signedIn = true
         pingSession = true
-        get('/api/me') { [name: SIGNED_IN_USER, email: null] }
+        get('/api/me') { [name: SIGNED_IN_USER, email: null, roles: ['BEADLE_ADMIN']] }
         on('POST', '/logout') {
             signedIn = false
             json([redirectUrl: PING_END_SESSION + '?id_token_hint=stub-id-token&post_logout_redirect_uri=%2F'])

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, effect, inject} from '@angular/core';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -16,6 +16,7 @@ import { PENDING_HINT, activeTasks, editHint, windowText } from './change-model'
 import { IntegrationNote } from './integration-note';
 import { STATE_MEANINGS } from './workflow-progress';
 import { BusinessServicesApi } from '../core/api';
+import {CurrentUserService} from '../core/current-user.service';
 
 export type StateFilter = 'ALL' | 'OPEN' | ChangeState;
 
@@ -88,7 +89,9 @@ export function matches(row: ChangeRow, filters: ChangeFilters): boolean {
           <p class="page-description">{{ section.description }}</p>
         </div>
         <div class="actions">
-          <a class="btn btn-primary" [routerLink]="newChange.path">Create change</a>
+            @if(this.currentUser.hasAny('BEADLE_ADMIN', 'BEADLE_USER')) {
+                <a class="btn btn-primary" [routerLink]="newChange.path">Create change</a>
+            }
         </div>
       </header>
       <beadle-integration-note />
@@ -142,7 +145,7 @@ export function matches(row: ChangeRow, filters: ChangeFilters): boolean {
             <span class="muted shown">{{ shown() }}</span>
           </div>
           <p class="section-help zone">
-            Select a change to see where it is in its workflow and what it needs next. FixVersion is
+            Select a change to see where it is in its workflow and what it needs next. Fix Version is
             the Jira release the change delivers. {{ timeZoneNote }}
           </p>
           <beadle-grid
@@ -168,7 +171,7 @@ export function matches(row: ChangeRow, filters: ChangeFilters): boolean {
               </span>
             </ng-template>
             <ng-template beadleCell="actions" let-row>
-              @if (row.editable) {
+              @if (row.editable && this.currentUser.hasAny('BEADLE_USER', 'BEADLE_ADMIN')) {
                 <a
                   class="btn btn-link"
                   [routerLink]="changeLink(row.change.id, 'edit')"
@@ -183,12 +186,10 @@ export function matches(row: ChangeRow, filters: ChangeFilters): boolean {
         </section>
         @if (changes.hasValue() && !all().length) {
           <div class="card empty-state">
-            <h3>No ProTech changes for {{ businessServiceName() }} yet</h3>
-            <p>
-              Create one for a production release: choose the product and its Jira release, and
-              Beadle writes the change and its change tasks for ProTech.
-            </p>
-            <a class="btn btn-primary" [routerLink]="newChange.path">Create change</a>
+            <h3>No changes for {{ businessServiceName() }} yet</h3>
+            @if(this.currentUser.hasAny('BEADLE_ADMIN', 'BEADLE_USER')) {
+                <a class="btn btn-primary" [routerLink]="newChange.path">Create change</a>
+            }
           </div>
         }
       }
@@ -238,6 +239,7 @@ export function matches(row: ChangeRow, filters: ChangeFilters): boolean {
   `,
 })
 export class ChangesList {
+  protected readonly currentUser = inject(CurrentUserService);
   private readonly api = inject(ChangesApi);
   private readonly businessServicesApi = inject(BusinessServicesApi);
   private readonly router = inject(Router);
@@ -252,7 +254,13 @@ export class ChangesList {
   protected readonly pendingHint = PENDING_HINT;
 
   protected readonly businessServiceId = this.myBusinessService.businessServiceId;
-  protected readonly businessService = new FormControl(this.businessServiceId());
+  protected readonly canChangeBusinessService = this.currentUser.hasAny('BEADLE_ADMIN', 'BEADLE_AUDIT');
+  protected readonly firstServiceId = computed(() => this.businessServiceList()?.[0]?.id ?? null);
+  protected readonly businessService = new FormControl<number | null>({
+    value: this.businessServiceId(),
+    disabled: !this.canChangeBusinessService
+  });
+
   protected readonly businessServices = rxResource({
     stream: () => this.businessServicesApi.list(),
   });
@@ -303,9 +311,9 @@ export class ChangesList {
     },
     {
       key: 'fixVersion',
-      header: 'FixVersion',
+      header: 'Fix Version',
       value: (row) => row.change.fixVersion,
-      filter: { control: this.filters.controls.fixVersion, label: 'FixVersion' },
+      filter: { control: this.filters.controls.fixVersion, label: 'Fix Version' },
       cellClass: 'mono',
       minWidth: 120,
     },
@@ -369,6 +377,11 @@ export class ChangesList {
   );
 
   constructor() {
+    effect(() => {
+      if (!this.canChangeBusinessService) {
+         this.businessService.setValue(this.firstServiceId())
+      }
+    })
     this.businessService.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe((id) => this.myBusinessService.choose(id));

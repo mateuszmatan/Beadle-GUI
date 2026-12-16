@@ -50,7 +50,6 @@ public class ProductionChangeEntity extends AuditedEntity {
     private String number;
 
     private Long productId;
-    private String productCode;
     private String productName;
 
     private Long businessServiceId;
@@ -62,6 +61,9 @@ public class ProductionChangeEntity extends AuditedEntity {
     private String description;
 
     private ChangeTemplateEmbeddable template;
+
+    @Column(name = "SUPPORT_APPROVER")
+    private String supportApprover;
 
     @ElementCollection
     @CollectionTable(name = "BEADLE_PRODUCTION_CHANGE_PRIVILEGED_USER", joinColumns = @JoinColumn(name = "CHANGE_ID"))
@@ -94,6 +96,14 @@ public class ProductionChangeEntity extends AuditedEntity {
     @EmbeddedColumnNaming("UPDATE_%s")
     private UpdateEmbeddable update;
 
+    @Column(name = "INCIDENT_NUMBER") String incident;
+
+    String directBusinessService;
+
+    @Column(name = "RELEASE_NAME") String release;
+
+    @Column(name = "PROBLEM_NUMBER") String problem;
+
     private long editedVersion;
 
     ProductionChangeEntity(ProductionChange change) {
@@ -112,16 +122,20 @@ public class ProductionChangeEntity extends AuditedEntity {
 
     private ProductionChangeEntity apply(ProductionChange change) {
         productId = change.productId();
-        productCode = change.productCode();
         productName = change.productName();
         businessServiceId = change.businessServiceId();
         businessServiceName = change.businessServiceName();
+        supportApprover = change.template().approvers().supportApprover();
         openedBy = change.openedBy();
         fixVersion = change.fixVersion();
         schedule = map(change.schedule(), ScheduleEmbeddable.class);
         shortDescription = change.shortDescription();
         description = change.description();
         template = ChangeTemplateEmbeddable.of(change.template());
+        incident = change.template().incident();
+        directBusinessService = change.template().directBusinessService();
+        release = change.template().release();
+        problem = change.template().problem();
         replace(privilegedUsers, ChangeTemplateEmbeddable.usersOf(change.template()));
         epicKeys = change.epicKeys();
         storyKeys = change.storyKeys();
@@ -137,7 +151,13 @@ public class ProductionChangeEntity extends AuditedEntity {
     }
 
     ChangeTemplate template() {
-        return template.toDomain(privilegedUsers);
+        return template.toDomain(privilegedUsers).toBuilder()
+                 .incident(incident)
+                 .release(release)
+                 .directBusinessService(directBusinessService)
+                 .problem(problem)
+                 .build()
+                 .withSupportApprover(supportApprover);
     }
 
     ChangeUpdate update() {

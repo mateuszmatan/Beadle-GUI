@@ -47,7 +47,7 @@ describe('ProductDialog', () => {
   }
 
   async function typeName(name: string) {
-    type('Product name', name);
+    type('Product template name', name);
     await new Promise((resolve) => setTimeout(resolve, 350));
   }
 
@@ -56,39 +56,19 @@ describe('ProductDialog', () => {
     await fixture.whenStable();
   }
 
-  it('adds a product whose code follows its name', async () => {
+  it('adds a product', async () => {
     await render({ businessServiceId: 5 });
 
-    expect(text(page().querySelector('h2'))).toBe('Add product');
-    expect(text(page().querySelector('.intro'))).toBe(
-      'Its page opens next, where you fill in its change template. Fields marked * are required.',
-    );
+    expect(text(page().querySelector('h2'))).toBe('Add product template');
     expect(labels()).toEqual([
-      'Product name',
-      'Product code',
+      'Product template name',
       'Business service',
       'Owner team',
       'Contact e-mail',
     ]);
     expect(form().controls.businessServiceId.value).toBe(5);
-    expect(text(fieldOf(page(), 'Product code')?.querySelector('beadle-hint'))).toBe(
-      'A short unique name used in reports, for example PAYHUB. Suggested from the product name.',
-    );
-    expect(text(page().querySelector('button[type=submit]'))).toBe('Add product');
-
+    expect(text(page().querySelector('button[type=submit]'))).toBe('Add product template');
     await typeName('Trade Archive');
-    http.expectOne('/api/products/code-suggestion?name=Trade%20Archive').flush({ code: 'TA' });
-    expect(inputOf(page(), 'Product code').value).toBe('TA');
-
-    await typeName('Trade Archive 2');
-    http.expectOne('/api/products/code-suggestion?name=Trade%20Archive%202').flush({ code: 'TA2' });
-    expect(inputOf(page(), 'Product code').value).toBe('TA2');
-
-    type('Product code', 'tarc');
-    expect(inputOf(page(), 'Product code').value).toBe('TARC');
-    await typeName('Trade Archive 3');
-    http.expectNone((request) => request.url === '/api/products/code-suggestion');
-
     type('Owner team', ' Custody Technology ');
     type('Contact e-mail', '');
     await submit();
@@ -96,8 +76,7 @@ describe('ProductDialog', () => {
     const request = http.expectOne({ method: 'POST', url: '/api/products' });
     expect(request.request.params.keys()).toEqual([]);
     expect(request.request.body).toEqual({
-      code: 'TARC',
-      name: 'Trade Archive 3',
+      name: 'Trade Archive',
       ownerTeam: 'Custody Technology',
       contactEmail: null,
       businessServiceId: 5,
@@ -109,33 +88,9 @@ describe('ProductDialog', () => {
     expect(close).toHaveBeenCalledWith(created);
   });
 
-  it('keeps an empty code when no code can be suggested and asks for the missing values', async () => {
-    await render({ businessServiceId: 99 });
-    expect(form().controls.businessServiceId.value).toBeNull();
-
-    await typeName('Archive');
-    http
-      .expectOne('/api/products/code-suggestion?name=Archive')
-      .flush(null, { status: 500, statusText: 'Server Error' });
-    type('Contact e-mail', 'not an address');
-    await submit();
-    fixture.detectChanges();
-
-    http.expectNone('/api/products');
-    expect(errorOf('Product code')).toBe('Required');
-    expect(errorOf('Business service')).toBe('Required');
-    expect(errorOf('Contact e-mail')).toBe('Enter an e-mail address');
-
-    type('Product code', '1ARCHIVE');
-    fixture.detectChanges();
-    expect(errorOf('Product code')).toBe(
-      "2 to 50 characters: a letter first, then A-Z, 0-9, '-' or '_'",
-    );
-  });
-
   it('shows the problems Beadle found on their fields and the rest above the buttons', async () => {
     await render({ businessServiceId: 3 });
-    form().patchValue({ name: 'Archive', code: 'ARCHIVE' });
+    form().patchValue({ name: 'Archive'});
 
     await submit();
     http.expectOne({ method: 'POST', url: '/api/products' }).flush(
@@ -143,7 +98,6 @@ describe('ProductDialog', () => {
         detail: 'Beadle did not accept some values.',
         problems: [
           { field: 'ownerTeam', message: 'is not a BBH team' },
-          { field: 'code', message: 'is reserved' },
         ],
       },
       { status: 400, statusText: 'Bad Request' },
@@ -151,13 +105,12 @@ describe('ProductDialog', () => {
     fixture.detectChanges();
 
     expect(errorOf('Owner team')).toBe('is not a BBH team');
-    expect(errorOf('Product code')).toBe('is reserved');
     expect(page().querySelector('[role=alert]')).toBeNull();
 
     await submit();
     http.expectNone('/api/products');
 
-    form().patchValue({ code: 'ARCHIVE2', ownerTeam: 'Custody Technology' });
+    form().patchValue({ownerTeam: 'Custody Technology' });
     await submit();
     http
       .expectOne({ method: 'POST', url: '/api/products' })
@@ -178,12 +131,9 @@ describe('ProductDialog', () => {
     await render({ product: stored });
 
     expect(text(page().querySelector('h2'))).toBe('Edit details of CertScanner');
-    expect(text(page().querySelector('.intro'))).toBe(
-      'Its product code, CERT, stays as it is. Fields marked * are required.',
-    );
-    expect(labels()).toEqual(['Product name', 'Business service', 'Owner team', 'Contact e-mail']);
+    expect(labels()).toEqual(['Product template name', 'Business service', 'Owner team', 'Contact e-mail']);
     expect(text(page().querySelector('button[type=submit]'))).toBe('Save details');
-    expect(inputOf(page(), 'Product name').value).toBe('CertScanner');
+    expect(inputOf(page(), 'Product template name').value).toBe('CertScanner');
     expect(inputOf(page(), 'Owner team').value).toBe('Technology Architecture');
     expect(form().controls.businessServiceId.value).toBe(3);
 
@@ -199,7 +149,6 @@ describe('ProductDialog', () => {
     const request = http.expectOne({ method: 'PUT', url: '/api/products/1' });
     expect(request.request.params.keys()).toEqual([]);
     expect(request.request.body).toEqual({
-      code: null,
       name: 'Cert Scanner',
       businessServiceId: 5,
       ownerTeam: null,

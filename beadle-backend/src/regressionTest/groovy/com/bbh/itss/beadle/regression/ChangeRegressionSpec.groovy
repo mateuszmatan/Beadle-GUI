@@ -21,11 +21,11 @@ class ChangeRegressionSpec extends ChangeRegressionSpecification {
 
         when:
         def suggested = api.get(path)
-        def saved = api.put(path, [version: null, template: templateJson(), tasks: tasksJson()])
+        def saved = api.put(path, [version: null, template: templateJson(), tasks: tasksJson()], token)
         def changed = api.put(path, [version: 0, template: templateJson('approvers.l1Manager': ' Emma Brooks ',
                 jiraProjectKey: 'ledg'), tasks: [[assignmentGroup: ' Service Desk ', shortDescription: ' Tell the users ',
-                                                   description: ' Post the notice. ']]])
-        def stale = api.put(path, [version: 0, template: templateJson(), tasks: tasksJson()])
+                                                   description: ' Post the notice. ']]], token)
+        def stale = api.put(path, [version: 0, template: templateJson(), tasks: tasksJson()], token)
 
         then:
         suggested.status == 200
@@ -33,10 +33,10 @@ class ChangeRegressionSpec extends ChangeRegressionSpecification {
         suggested.json.template.assignmentGroup == 'Ledger Ops'
         saved.status == 200
         saved.json.version == 0
-        saved.json.template == templateJson()
+        saved.json.template == returned(templateJson())
         changed.status == 200
         changed.json.version == 1
-        changed.json.template == templateJson('approvers.l1Manager': 'Emma Brooks', jiraProjectKey: 'LEDG')
+        changed.json.template == returned(templateJson('approvers.l1Manager': 'Emma Brooks', jiraProjectKey: 'LEDG'))
         changed.json.tasks*.subMap('assignmentGroup', 'shortDescription', 'description') ==
                 [[assignmentGroup: 'Service Desk', shortDescription: 'Tell the users', description: 'Post the notice.']]
         stale.status == 409
@@ -50,7 +50,7 @@ class ChangeRegressionSpec extends ChangeRegressionSpecification {
         def created = createProduct(product(code: uniqueCode(), name: "Payments ${uniqueCode()}"))
         def key = 'PAY' + created.id
         api.put("/api/products/$created.id/change-profile", [template: templateJson(jiraProjectKey: key),
-                                                             tasks: tasksJson()])
+                                                             tasks: tasksJson()], token)
 
         when:
         def versions = api.get("/api/products/$created.id/jira/versions").json
@@ -59,7 +59,7 @@ class ChangeRegressionSpec extends ChangeRegressionSpecification {
         def stories = api.get("/api/products/$created.id/jira/stories?fixVersion=${enc(fixVersion)}" +
                 "&epics=${epics*.key.join(',')}").json
         def request = change(created, fixVersion, epics*.key, stories*.key, [template: templateJson(jiraProjectKey: key)])
-        def preview = api.post('/api/changes/preview', request)
+        def preview = api.post('/api/changes/preview', request, token)
 
         then:
         versions*.name == ["$key 2.1", "$key 2.0"]*.toString()
@@ -74,7 +74,7 @@ class ChangeRegressionSpec extends ChangeRegressionSpecification {
         stories.every { preview.json.description.contains("- $it.key $it.summary") }
 
         when:
-        def posted = api.post('/api/changes', request)
+        def posted = api.post('/api/changes', request, token)
         def tasked = createTasks(posted.json as Map, [
                 changeTaskJson(assignmentGroup: 'Release Management', application: 'Payments',
                         packages: 'payments-4.2.jar'),
@@ -112,7 +112,7 @@ class ChangeRegressionSpec extends ChangeRegressionSpecification {
                 secureCodingJson()
 
         when:
-        def ticketed = api.post("/api/changes/$created.id/secure-coding", request)
+        def ticketed = api.post("/api/changes/$created.id/secure-coding", request, token)
         def sent = SERVICES.requests.findAll { it.path == '/api/internal/cybertrack/tickets' }.last()
 
         then:
@@ -126,7 +126,7 @@ class ChangeRegressionSpec extends ChangeRegressionSpecification {
         api.get("/api/changes/$created.id").json.template.secureCodingTicket == key
 
         when:
-        def second = api.post("/api/changes/$created.id/secure-coding", request + [version: ticketed.json.version])
+        def second = api.post("/api/changes/$created.id/secure-coding", request + [version: ticketed.json.version], token)
 
         then:
         second.status == 409
@@ -145,7 +145,7 @@ class ChangeRegressionSpec extends ChangeRegressionSpecification {
                                                    shortDescription: 'Check the audit trail')]])
 
         when:
-        def updated = api.put("/api/changes/$created.id", edit)
+        def updated = api.put("/api/changes/$created.id", edit, token)
 
         then:
         updated.status == 200
@@ -163,8 +163,8 @@ class ChangeRegressionSpec extends ChangeRegressionSpecification {
         expect:
         api.get("/api/changes/$created.id").json.findAll { it.key != 'syncedAt' } ==
                 updated.json.findAll { it.key != 'syncedAt' }
-        api.put("/api/changes/$created.id", edit).status == 409
-        api.put("/api/changes/$created.id", editOf(updated.json as Map, [businessServiceId: 4])).status == 403
+        api.put("/api/changes/$created.id", edit, token).status == 409
+        api.put("/api/changes/$created.id", editOf(updated.json as Map, [businessServiceId: 4]), token).status == 403
     }
 
     def "the approvers who have not approved yet are reminded"() {
@@ -174,8 +174,8 @@ class ChangeRegressionSpec extends ChangeRegressionSpecification {
         SERVICES.proTechChange(created.number as String).approvals[0].state = 'APPROVED'
 
         when:
-        def everyone = api.post("/api/changes/$created.id/reminders", [businessServiceId: 3])
-        def one = api.post("/api/changes/$created.id/reminders", [businessServiceId: 3, task: created.tasks[1].number])
+        def everyone = api.post("/api/changes/$created.id/reminders", [businessServiceId: 3], token)
+        def one = api.post("/api/changes/$created.id/reminders", [businessServiceId: 3, task: created.tasks[1].number], token)
 
         then:
         everyone.status == 200
@@ -185,6 +185,10 @@ class ChangeRegressionSpec extends ChangeRegressionSpecification {
         Instant.parse(one.json.tasks[1].reminder.sentAt).isAfter(Instant.parse(everyone.json.tasks[1].reminder.sentAt))
         one.json.tasks[0].reminder == everyone.json.tasks[0].reminder
         api.get("/api/changes/$created.id").json.tasks*.reminder == one.json.tasks*.reminder
-        api.post("/api/changes/$created.id/reminders", [businessServiceId: 3, approval: 'BUSINESS']).status == 409
+        api.post("/api/changes/$created.id/reminders", [businessServiceId: 3, approval: 'BUSINESS'], token).status == 409
+    }
+
+    private static Map returned(Map template) {
+      template + [approvers: (template.approvers as Map) + [supportApprover: null]]
     }
 }

@@ -13,12 +13,12 @@ const refused = (status: number, body: object) =>
 
 describe('change problems', () => {
   it('names the fields of a change request', () => {
-    expect(requestLabel('fixVersion')).toBe('FixVersion');
+    expect(requestLabel('fixVersion')).toBe('Fix Version');
     expect(requestLabel('businessServiceId')).toBe('Business service');
     expect(requestLabel('schedule.firstUsage')).toBe('First use');
     expect(requestLabel('schedule.validationStart')).toBe('Post-install validation start');
     expect(requestLabel('schedule.downtimeEnd')).toBe('Downtime end');
-    expect(requestLabel('template.approvers.l2Manager')).toBe('L2 approver');
+    expect(requestLabel('template.approvers.l2Manager')).toBe('Level 2 manager');
     expect(requestLabel('template.secureCodingTicket')).toBe('Secure coding ticket number');
     expect(requestLabel('template.approvers')).toBe('Approvers');
     expect(requestLabel('template.riskAssessment')).toBe('Risk assessment');

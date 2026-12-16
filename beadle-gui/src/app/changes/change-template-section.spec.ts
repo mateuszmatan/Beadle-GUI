@@ -136,7 +136,7 @@ describe('ChangeTemplateSection', () => {
     expect(text(fieldOf(page(), 'Business service')?.querySelector('beadle-hint'))).toBe(
       'If left empty: the business service of the product',
     );
-    expect(page().querySelectorAll('.read-only input[readonly]')).toHaveLength(2);
+    expect(page().querySelectorAll('.read-only input[readonly]')).toHaveLength(0);
   });
 
   it('offers the risk answers and computes the risk from them', async () => {
@@ -214,17 +214,17 @@ describe('ChangeTemplateSection', () => {
     await render('approvals');
     expect(labels()).toEqual([
       'Business approver',
-      'L1 approver',
-      'L2 approver',
-      'Support approver',
+      'Level 1 manager',
+      'Level 2 manager',
     ]);
     expect(page().querySelector('.form-fields')?.classList).toContain('stacked');
-    expect(inputOf(page(), 'L1 approver').value).toBe('Olivia Bennett');
-    expect(inputOf(page(), 'Support approver').value).toBe('Jane Smith');
+    expect(inputOf(page(), 'Level 1 manager').value).toBe('Olivia Bennett');
 
     fixture.componentRef.setInput('section', 'jira');
     await settle();
-    expect(inputOf(page(), 'Jira project').value).toBe('CERT');
+    http.expectOne('/api/products/jira/projects').flush([{ key: 'CERT' }]);
+    await settle();
+    expect(text(selectOf(page(), 'Jira project').selectedOptions[0])).toBe('CERT');
 
     fixture.componentRef.setInput('section', 'secure');
     await settle();
@@ -274,16 +274,30 @@ describe('ChangeTemplateSection', () => {
     fixture.componentRef.setInput('section', 'schedule');
     await settle();
     expect(labels()).toEqual([
-      'Installation start',
-      'Installation hours',
-      'Validation hours',
+      'Installation start time',
+      'Installation duration (hours)',
+      'Post-Install validation duration (hours)',
       'Downtime',
     ]);
-    expect(inputOf(page(), 'Installation start').type).toBe('time');
+    expect(inputOf(page(), 'Installation start time').type).toBe('time');
     expect(selected('Downtime')).toBe('No');
     await chooseOption('Downtime', 'Yes');
     expect(form.controls.downtime.value).toBe(true);
   });
+
+  it('shows the downtime field only when there is downtime', async () => {
+    await render('schedule');
+    expect(labels()).not.toContain('Downtime duration (hours)');
+
+    await chooseOption('Downtime', 'Yes');
+    expect(labels()).toContain('Downtime duration (hours)');
+
+    form.controls.downtimeDuration.setValue(2);
+
+    await chooseOption('Downtime', 'No');
+    expect(labels()).not.toContain('Downtime duration (hours)');
+    expect(form.controls.downtimeDuration.value).toBeNull();
+  })
 
   it('says why the lists of the ProTech fields could not be loaded', async () => {
     form = templateForm(changeTemplate());

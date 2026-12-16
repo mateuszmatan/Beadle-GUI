@@ -23,6 +23,9 @@ import { momentText } from './change-model';
 import { localInput } from './change-schedule-model';
 import { ChangeSummary } from './change-summary';
 import { PublishedChange } from './published-change';
+import {signal} from '@angular/core';
+import {SignedInUser} from '../core/models';
+import {CurrentUserService} from '../core/current-user.service';
 
 const zoneNote = `Times are in your time zone, ${Intl.DateTimeFormat().resolvedOptions().timeZone}.`;
 const requested = momentText('2026-10-08T09:30:00Z');
@@ -97,8 +100,11 @@ describe('ChangeDetail', () => {
   }
 
   beforeEach(() => {
+    const currentUserMock = {
+      hasAny: () => true
+    };
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), {provide: CurrentUserService, useValue: currentUserMock}],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -182,7 +188,6 @@ describe('ChangeDetail', () => {
     ]);
     expect([...page().querySelectorAll('beadle-panel .panel-title')].map(text)).toEqual([
       'All ProTech fields',
-      'Text sent to ProTech',
     ]);
     expect(
       [...page().querySelectorAll('beadle-panel .accordion-button')].map((button) =>
@@ -194,7 +199,7 @@ describe('ChangeDetail', () => {
       text(page().querySelector('beadle-workflow-progress li[aria-current="step"]')),
     ).toContain('Primary Approval');
     expect(text(page().querySelector('.now'))).toBe(
-      'Primary Approval. Waiting for the L1 approver, Olivia Bennett, to approve the change in ProTech.',
+      'Primary Approval. Waiting for the Level 1 manager, Olivia Bennett, to approve the change in ProTech.',
     );
     expect(rows('Request details')).toEqual([
       'Change number: CHG0012345',
@@ -220,13 +225,13 @@ describe('ChangeDetail', () => {
     expect(rows('What it delivers')).toEqual([
       'Product: CertScanner (CERT)',
       'Business service of the product: Corporate Technology',
-      'FixVersion: CERT 4.2',
+      'Fix Version: CERT 4.2',
       'Jira project: CERT',
       'Epics: CERT-1',
       'Stories: CERT-2',
     ]);
     expect(text(block('What it delivers')!.querySelector('.note'))).toBe(
-      'FixVersion is the Jira release the change delivers.',
+      'Fix Version is the Jira release the change delivers.',
     );
     expect(rows('When it installs')).toEqual([
       expect.stringMatching(/^Installation: Sat, 10 Oct 2026, \d\d:00 to \d\d:00$/),
@@ -241,8 +246,8 @@ describe('ChangeDetail', () => {
       ),
     ).toEqual([
       ['Business approverBusiness Approval', 'Not named in ProTech', 'Approved', '', ''],
-      ['L1 approverPrimary Approval', 'Olivia Bennett', 'Requested', '', 'Remind'],
-      ['L2 approverSecondary Approval', 'James Carter', 'Not Approved', '', 'Remind'],
+      ['Level 1 managerPrimary Approval', 'Olivia Bennett', 'Requested', '', 'Remind'],
+      ['Level 2 managerSecondary Approval', 'James Carter', 'Not Approved', '', 'Remind'],
       ['Support approverSupport Approval', 'Jane Smith', 'Not Approved', '', 'Remind'],
       ['Change task approvals'],
       ['CTASK0020001Release Management', 'Rebecca Lawson, Thomas Ashby', 'Requested', '', 'Remind'],

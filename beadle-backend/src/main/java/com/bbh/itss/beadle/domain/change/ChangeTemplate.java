@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -26,7 +27,7 @@ public record ChangeTemplate(String jiraProjectKey, String requestedFor, String 
                              String assignmentGroup, String category, String assignedTo, Type type, String release,
                              String configurationItem, String incident, String directBusinessService, String problem,
                              String risk, String affectedClients, String usersAffected,
-                             Approvers approvers, Boolean downtime, Timing timing, Planning planning,
+                             Approvers approvers, Boolean downtime, BigDecimal downtimeDuration, Timing timing, Planning planning,
                              PrivilegedAccess privilegedAccess, RiskAssessment riskAssessment,
                              String secureCodingTicket, SecureCoding secureCoding) {
 
@@ -40,7 +41,9 @@ public record ChangeTemplate(String jiraProjectKey, String requestedFor, String 
     public static final int NUMBER_MAX = 40;
     public static final int TEXT_MAX = 2000;
     public static final int MAX_HOURS = 72;
+    public static final int MAX_DOWNTIME_HOURS = 168;
     public static final int MAX_PRIVILEGED_USERS = 7;
+    public static final BigDecimal QUARTER = new BigDecimal("0.25");
     public static final String REQUIRED = "is required";
     public static final List<String> CATEGORIES = List.of("Application", "Hardware", "Infrastructure",
             "System Software", "Network", "Telecom", "Data Amendment", "Desktop Software", "Storage", "Facilities",
@@ -90,6 +93,7 @@ public record ChangeTemplate(String jiraProjectKey, String requestedFor, String 
         usersAffected = trimToNull(usersAffected);
         approvers = getIfNull(approvers, Approvers.NONE);
         downtime = isTrue(downtime);
+        downtimeDuration = downtime ? downtimeDuration : null;
         privilegedAccess = getIfNull(privilegedAccess, PrivilegedAccess.NONE);
         riskAssessment = getIfNull(riskAssessment, RiskAssessment.DEFAULTS);
         risk = riskAssessment.risk();
@@ -97,16 +101,16 @@ public record ChangeTemplate(String jiraProjectKey, String requestedFor, String 
         secureCoding = getIfNull(secureCoding, SecureCoding.NONE);
     }
 
-    public static ChangeTemplate suggestedFor(String code, String name, String ownerTeam) {
-        return builder().jiraProjectKey(jiraKeyOf(code))
+    public static ChangeTemplate suggestedFor(String name, String ownerTeam) {
+        return builder().jiraProjectKey(jiraKeyOf(name))
                 .assignmentGroup(abbreviateBytes(defaultIfBlank(trim(ownerTeam), name + " Support"), GROUP_MAX))
                 .category(CATEGORIES.get(0)).type(STANDARD).configurationItem(abbreviateBytes(name, GROUP_MAX))
                 .timing(Timing.SUGGESTED)
                 .planning(Planning.SUGGESTED).build();
     }
 
-    public static String jiraKeyOf(String code) {
-        String letters = defaultString(code).toUpperCase(ROOT).replaceAll("[^A-Z0-9]", "");
+    public static String jiraKeyOf(String name) {
+        String letters = defaultString(name).toUpperCase(ROOT).replaceAll("[^A-Z0-9]", "");
         return letters.length() <= 6 ? letters : letters.substring(0, 4);
     }
 
@@ -122,6 +126,10 @@ public record ChangeTemplate(String jiraProjectKey, String requestedFor, String 
         return toBuilder().requestedFor(getIfNull(requestedFor, user)).requestedBy(getIfNull(requestedBy, user))
                 .businessService(getIfNull(businessService, businessServiceName))
                 .assignedTo(getIfNull(assignedTo, user)).build();
+    }
+
+    public ChangeTemplate withSupportApprover(String supportApprover) {
+      return toBuilder().approvers(approvers.withSupportApprover(supportApprover)).build();
     }
 
     public ChangeTemplate edited(ChangeTemplate changes) {
@@ -166,6 +174,9 @@ public record ChangeTemplate(String jiraProjectKey, String requestedFor, String 
         privilegedAccess.validate(problems.at("privilegedAccess"));
         riskAssessment.validate(problems.at("riskAssessment"));
         secureCoding.validate(problems.at("secureCoding"));
+        if (downtime) {
+          between(problems, "downtimeDuration", downtimeDuration, 1, MAX_DOWNTIME_HOURS);
+        }
     }
 
     public record Approvers(String l1Manager, String l2Manager, String businessApprover, String supportApprover) {
@@ -177,6 +188,10 @@ public record ChangeTemplate(String jiraProjectKey, String requestedFor, String 
             l2Manager = trimToNull(l2Manager);
             businessApprover = trimToNull(businessApprover);
             supportApprover = trimToNull(supportApprover);
+        }
+
+        public Approvers withSupportApprover(String supportApprover) {
+          return new Approvers(l1Manager, l2Manager, businessApprover, supportApprover);
         }
 
         void validate(ValidationProblems problems) {
@@ -202,14 +217,8 @@ public record ChangeTemplate(String jiraProjectKey, String requestedFor, String 
             if (installationStart != null && !TIME_OF_DAY_PATTERN.matcher(installationStart).matches()) {
                 problems.add("installationStart", TIME_OF_DAY_MESSAGE);
             }
-            between(problems, "installationHours", installationHours, 1);
-            between(problems, "validationHours", validationHours, 0);
-        }
-
-        private static void between(ValidationProblems problems, String field, Integer hours, int min) {
-            if (hours != null && (hours < min || hours > MAX_HOURS)) {
-                problems.add(field, "must be between " + min + " and " + MAX_HOURS + " hours");
-            }
+            between(problems, "installationHours", installationHours, 1, MAX_HOURS);
+            between(problems, "validationHours", validationHours, 0, MAX_HOURS);
         }
     }
 
@@ -288,6 +297,16 @@ public record ChangeTemplate(String jiraProjectKey, String requestedFor, String 
 
         String text() {
             return user + " (" + account + ")";
+        }
+    }
+
+    private static void between(ValidationProblems problems, String field, Number hours, int min, int max) {
+        if (hours == null) {
+            return;
+        }
+        BigDecimal value = new BigDecimal(hours.toString());
+        if (value.compareTo(BigDecimal.valueOf(min)) < 0 || value.compareTo(BigDecimal.valueOf(max)) > 0) {
+            problems.add(field, "must be between " + min + " and " + max + " hours");
         }
     }
 }

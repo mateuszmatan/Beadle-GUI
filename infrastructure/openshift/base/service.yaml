@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  annotations:
+    service.openshift.io/infrastructure: 'true'
+  labels:
+    app: beadle-gui
+  name: beadle-gui
+spec:
+  ports:
+    - name: http
+      port: 8081
+      targetPort: http
+      protocol: TCP
+  selector:
+    app: beadle-gui

@@ -64,6 +64,8 @@ class ChangePersistenceAdaptersSpec extends PersistenceSpecification {
             new PrivilegedUser('Jane Smith', 'adm_jsmith'), new PrivilegedUser('Ann Lee', 'adm_alee')]),
             riskAssessment: risk(bbhUsers: 'All users', backoutTesting: 'Unable to test'),
             secureCodingTicket: 'SCP-1234', secureCoding: secureCoding())
+    static final ChangeTemplate ADMIN_FULL = FULL.toBuilder()
+      .release(null).incident(null).directBusinessService(null).problem(null).build()
     static final ChangeTemplate CREATED_TEMPLATE = FULL.releasedAs(FIX_VERSION).toBuilder()
             .secureCodingTicket('SCP-2001').build()
     static final ChangeSchedule DOWNTIME = schedule(downtimeStart: '2026-10-10T06:00:00Z',
@@ -93,7 +95,7 @@ class ChangePersistenceAdaptersSpec extends PersistenceSpecification {
     Product product
 
     def setup() {
-        product = save('CERT', 'CertScanner', 3L)
+        product = save('CertScanner', 3L)
         entities.clear()
     }
 
@@ -105,13 +107,13 @@ class ChangePersistenceAdaptersSpec extends PersistenceSpecification {
         def created = profiles.save(ChangeProfile.create(product.id(), FULL, tasks()))
         entities.clear()
         def changed = profiles.save(profiles.find(product.id()).get().change(0L,
-                template(approvers: new Approvers('Emma Brooks', null, null, 'Ann Lee'), privilegedAccess: privileged(3)),
+                template(approvers: new Approvers('Emma Brooks', null, null, null), privilegedAccess: privileged(3)),
                 tasks(3).reverse()))
         entities.clear()
 
         then:
         created.version() == 0
-        created.template() == FULL
+        created.template() == ADMIN_FULL.withSupportApprover(null)
         created.template().risk() == 'High'
         created.tasks() == tasks()
         created.updatedAt() != null
@@ -157,8 +159,8 @@ class ChangePersistenceAdaptersSpec extends PersistenceSpecification {
 
     def "the stored profiles are summarised by product name"() {
         given:
-        def access = save('ACCESS', 'Access Hub', 3L)
-        save('LEDGER', 'Ledger', 3L)
+        def access = save('Access Hub', 3L)
+        save('Ledger', 3L)
         profiles.save(ChangeProfile.create(product.id(), FULL, tasks()))
         def stored = profiles.save(ChangeProfile.create(access.id(), template(), tasks()))
         profiles.save(profiles.find(access.id()).get().change(0L, template(category: 'Hardware'), tasks()))
@@ -176,18 +178,18 @@ class ChangePersistenceAdaptersSpec extends PersistenceSpecification {
 
     def "Beadle reads a product with its business service and the Jira project of its profile, not its services"() {
         given:
-        def ledger = save('LEDGER', 'Ledger', 4L)
-        def access = save('ACCESS', 'Access Hub', 3L)
+        def ledger = save('Ledger', 4L)
+        def access = save('Access Hub', 3L)
         jdbc.update('UPDATE BEADLE_PRODUCT SET BUSINESS_SERVICE_ID = NULL WHERE ID = ?', access.id())
         profiles.save(ChangeProfile.create(product.id(), template(jiraProjectKey: 'CSCAN'), tasks()))
         entities.clear()
 
         expect:
-        changeProducts.get(product.id()) == new ChangeProduct(product.id(), 'CERT', 'CertScanner', null, 3L,
+        changeProducts.get(product.id()) == new ChangeProduct(product.id(), 'CertScanner', null, 3L,
                 'Corporate Technology', 'CSCAN')
         changeProducts.get(product.id()).jiraProject() == 'CSCAN'
         changeProducts.get(ledger.id()).jiraProject() == 'LEDGER'
-        changeProducts.findAll() == [new ChangeProduct(access.id(), 'ACCESS', 'Access Hub', null, null, null, null),
+        changeProducts.findAll() == [new ChangeProduct(access.id(), 'Access Hub', null, null, null, null),
                                      changeProducts.get(product.id()), changeProducts.get(ledger.id())]
         changeProducts.get(ledger.id()).businessServiceName() == 'Custody'
 
@@ -214,8 +216,8 @@ class ChangePersistenceAdaptersSpec extends PersistenceSpecification {
         saved.version() == 0
         loaded == saved
         loaded == created.toBuilder().id(saved.id()).version(0L).build()
-        [loaded.productId(), loaded.productCode(), loaded.productName(), loaded.businessServiceId(),
-         loaded.businessServiceName(), loaded.openedBy()] == [product.id(), 'CERT', 'CertScanner', 3L,
+        [loaded.productId(), loaded.productName(), loaded.businessServiceId(),
+         loaded.businessServiceName(), loaded.openedBy()] == [product.id(), 'CertScanner', 3L,
                                                          'Corporate Technology', 'Mateusz Matan']
         loaded.schedule() == DOWNTIME
         loaded.createdAt() == CREATED
@@ -238,7 +240,7 @@ class ChangePersistenceAdaptersSpec extends PersistenceSpecification {
                 saved.id()) == 2
         jdbc.queryForMap('''SELECT OPENED_BY, REQUESTED_FOR, REQUESTED_BY, REQUEST_BUSINESS_SERVICE, ASSIGNED_TO,
                 DIRECT_BUSINESS_SERVICE, USERS_AFFECTED, SECURE_CODING_TICKET, APO_NUMBER, BITBUCKET_URL, ARTIFACT_LINK,
-                QC_APPLICATION_LINK, CHANGE_TYPE, CATEGORY, RISK_BBH_USERS, RISK_BACKOUT_TESTING
+                QC_APPLICATION_LINK, CHANGE_TYPE, CATEGORY, RISK_BBH_USERS, RISK_BACKOUT_TESTING, SUPPORT_APPROVER
                 FROM BEADLE_PRODUCTION_CHANGE WHERE ID = ?''', saved.id()) ==
                 [OPENED_BY: 'Mateusz Matan', REQUESTED_FOR: 'Ann Lee', REQUESTED_BY: 'Jane Smith',
                  REQUEST_BUSINESS_SERVICE: 'Corporate Technology', ASSIGNED_TO: 'Grace Turner',
@@ -247,7 +249,7 @@ class ChangePersistenceAdaptersSpec extends PersistenceSpecification {
                  BITBUCKET_URL: 'https://bitbucket.bbh.com/projects/CERT/repos/cert',
                  ARTIFACT_LINK: 'https://jenkins.bbh.com/job/CERT/job/cert-release/',
                  QC_APPLICATION_LINK: 'https://cert.qc.bbh.com', CHANGE_TYPE: 'STANDARD', CATEGORY: 'Application',
-                 RISK_BBH_USERS: 'All users', RISK_BACKOUT_TESTING: 'Unable to test']
+                 RISK_BBH_USERS: 'All users', RISK_BACKOUT_TESTING: 'Unable to test', SUPPORT_APPROVER: 'Jane Smith']
     }
 
     def "a created change is found by its ProTech number with its tasks"() {
@@ -439,7 +441,7 @@ class ChangePersistenceAdaptersSpec extends PersistenceSpecification {
 
     def "the changes of a business service are listed newest first and counted per business service with its products"() {
         given:
-        def custody = save('CUST', 'Custody Ledger', 4L)
+        def custody = save('Custody Ledger', 4L)
         def first = changes.save(create('CHG0001001', 'CTASK0002001'))
         changes.save(create('CHG0001002', 'CTASK0002002', custody))
         def last = changes.save(create('CHG0001003', 'CTASK0002003'))
@@ -499,7 +501,7 @@ class ChangePersistenceAdaptersSpec extends PersistenceSpecification {
                 changeId)
     }
 
-    private Product save(String code, String name, long businessServiceId) {
-        products.save(Product.create(details(code: code, name: name, businessServiceId: businessServiceId), products))
+    private Product save(String name, long businessServiceId) {
+        products.save(Product.create(details(name: name, businessServiceId: businessServiceId), products))
     }
 }

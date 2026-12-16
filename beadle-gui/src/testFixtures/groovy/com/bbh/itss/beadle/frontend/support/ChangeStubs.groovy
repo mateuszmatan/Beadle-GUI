@@ -291,7 +291,7 @@ final class ChangeStubs {
          businessServiceId    : product.businessServiceId, businessServiceName: businessService,
          fixVersion      : asked.fixVersion, schedule: asked.schedule,
          shortDescription: "$product.name $asked.fixVersion: ${epics*.summary.join('; ')}".toString(),
-         description     : "Production release of $product.name ($product.code), FixVersion $asked.fixVersion.\n\nEpics:\n"
+         description     : "Production release of $product.name ($product.code), Fix Version $asked.fixVersion.\n\nEpics:\n"
                  + epics.collect { "$it.key $it.summary ($it.status)" }.join('\n') + '\n\nStories:\n'
                  + stories.collect { "$it.key $it.summary" }.join('\n'),
          template        : withRisk(template + [secureCodingTicket: null,
@@ -442,7 +442,9 @@ final class ChangeStubs {
                              schedule        : asked.schedule,
                              template        : withRisk((asked.template as Map) +
                                      (change.template as Map).subMap('jiraProjectKey', 'type', 'timing', 'secureCoding') +
-                                     [release: (asked.template as Map).release ?: change.fixVersion]),
+                             [release  : (asked.template as Map).release ?: change.fixVersion,
+                             approvers : ((asked.template as Map).approvers as Map) +
+                                     [supportApprover: ((change.template as Map).approvers as Map)?.supportApprover]]),
                              tasks           : tasks]
             def fields = unapplied(requested, change)
             canceling[change.id as int] = held.findAll { it.number && !(it.number in numbers) }.collect { it + [state: 'CANCELED'] }

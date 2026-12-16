@@ -1,0 +1,83 @@
+library identifier: 'fas-jenkins-pipeline-shared@main',
+retriever: modernSCM([
+    $class: 'GitSCMSource',
+    credentialsId: 'sy-fnda-iab-cicd-ocsbitbucket',
+    remote: 'http://rdtools.testbbh.com:7990/scm/fmtt/fas-jenkins-pipeline-shared.git'
+])
+
+properties([
+    parameters([
+        string(name: 'deployEnvironment', defaultValue: '', description: '')
+    ])
+])
+
+openshift.withCluster() {
+    node('jenkins-agent-skopeo') {
+
+        // Required by the BAD IAB team scripts: they pass the MUT2T region as 'rd',
+        // while the namespace suffix is the single env letter 'r'
+        def deployEnvironment = (params.deployEnvironment == 'rd') ? 'r' : params.deployEnvironment?.trim()
+        def allowedDeployEnvironments = ['d', 'r', 'q', 'c', 'p']
+
+        stage('initial checks') {
+
+            if (!deployEnvironment) {
+                currentBuild.result = 'ABORTED'
+                error('deployEnvironment not set')
+            }
+
+            if (!allowedDeployEnvironments.contains(deployEnvironment)) {
+                currentBuild.result = 'ABORTED'
+                error("Invalid deployEnvironment '${deployEnvironment}'. Allowed values: ${allowedDeployEnvironments.join(', ')}")
+            }
+        }
+
+        echo "Deploying configMap to: $deployEnvironment region"
+
+        stage('Git checkout') {
+            checkout scm
+        }
+
+        def appName = 'beadle-gui'
+        def projectDeployment = "is-itss-bd-$deployEnvironment"
+        def openshiftDir = 'infrastructure/openshift'
+        def overlayDir = "${openshiftDir}/${deployEnvironment}"
+
+        stage('Promote ConfigMap') {
+            String kustomizationFile = "${overlayDir}/kustomization.yaml"
+
+            if (!fileExists(kustomizationFile)) {
+                currentBuild.result = 'ABORTED'
+                error("Missing file: ${kustomizationFile}")
+            }
+
+            openshiftHelper.updateKustomizeConfigMapMetadata(
+                kustomizationFile,
+                appName,
+                pipelineHelper.getGitCommitId()
+            )
+
+            def rendered = readYaml(
+                text: openshift.raw('kustomize', overlayDir).actions[0].out
+            )
+
+            // readYaml returns a Map for a single document, a List for many
+            def documents = (rendered instanceof List) ? rendered : [rendered]
+            def configMaps = documents.findAll { it?.kind == 'ConfigMap' }
+
+            if (!configMaps) {
+                currentBuild.result = 'ABORTED'
+                error("No ConfigMap rendered from ${overlayDir}")
+            }
+
+            configMaps.each { configMap ->
+                String generatedFile = "${overlayDir}/configmap.${configMap.metadata.name}.generated.yaml"
+
+                writeYaml file: generatedFile, data: configMap, overwrite: true
+                openshift.raw("replace --force -f ${generatedFile} -n ${projectDeployment}").actions[0].out
+
+                echo "[SUCCESS] ConfigMap ${projectDeployment}/${configMap.metadata.name} updated from ${overlayDir}"
+            }
+        }
+    }
+}

@@ -14,6 +14,7 @@ import com.bbh.itss.beadle.application.change.port.out.JiraPort
 import com.bbh.itss.beadle.application.change.port.out.ProTechPort
 import com.bbh.itss.beadle.application.change.port.out.ProTechPort.CreatedChange
 import com.bbh.itss.beadle.application.change.port.out.ProductionChangeRepositoryPort
+import com.bbh.itss.beadle.application.user.UserDepartmentResolver
 import com.bbh.itss.beadle.application.user.port.out.SignedInUserPort
 import com.bbh.itss.beadle.domain.audit.ActionObject
 import com.bbh.itss.beadle.domain.change.ApprovalRef
@@ -90,10 +91,11 @@ class ProductionChangeServiceSpec extends Specification {
     JiraPort jira = Mock()
     ProTechPort proTech = Mock()
     CyberTrackPort cyberTrack = Mock()
+    UserDepartmentResolver userDepartmentResolver = Mock()
     SignedInUserPort users = Stub() {
         name() >> 'Mateusz Matan'
     }
-    def service = new ProductionChangeService(products, changes, jira, proTech, cyberTrack, users, fixed(NOW, UTC))
+    def service = new ProductionChangeService(products, changes, jira, proTech, cyberTrack, users, fixed(NOW, UTC), userDepartmentResolver)
     def certScanner = changeProduct(jiraProjectKey: 'CSCAN')
 
     def setup() {
@@ -108,6 +110,35 @@ class ProductionChangeServiceSpec extends Specification {
         jira.stories('CERT', _, _) >> { project, version, Collection epics ->
             version == FIX_VERSION ? ISSUES.drop(2).findAll { it.epicKey() in epics } : []
         }
+    }
+
+    def "a list contains changes only related to user's business service"() {
+      given:
+      def bs1_1 = issued(id: 11L, businessServiceId: 1L, number: 'CHG0031001')
+      def bs2_1 = issued(id: 21L, businessServiceId: 2L, number: 'CHG0031002')
+      def bs2_2 = issued(id: 22L, businessServiceId: 2L, number: 'CHG0031003')
+      def bs3_1 = issued(id: 31L, businessServiceId: 3L, number: 'CHG0031004')
+      def bs3_2 = issued(id: 32L, businessServiceId: 3L, number: 'CHG0031005')
+      changes.findAll() >> [bs1_1, bs2_1, bs2_2, bs3_1, bs3_2]
+      changes.findByBusinessService(1L) >> [bs1_1]
+      changes.findByBusinessService(2L) >>[bs2_1, bs2_2]
+      changes.findByBusinessService(3L) >>[bs3_1, bs3_2]
+      userDepartmentResolver.allowedBusinessServices >> allowedServices
+      proTech.read(_) >> {list -> list.collectEntries{[it.number, it]}}
+
+      when:
+      def listed = service.list(serviceId)
+
+      then:
+      listed*.id() == expecteChangeIds
+
+      where:
+      serviceId       | allowedServices           | expecteChangeIds
+      2L              | [1L, 2L, 3L]              | [21L, 22L]
+      2L              | [2L]                      | [21L, 22L]
+      2L              | [3L]                      | []
+      null            | [1L]                      | [11L]
+      null            | [1L, 2L, 3L]              | [11L, 21L, 22L, 31L, 32L]
     }
 
     def "the preview drafts the change of the product's business service with the chosen Jira issues and no tasks yet"() {
@@ -139,13 +170,12 @@ class ProductionChangeServiceSpec extends Specification {
                 fixVersion: ' PAY 1.0 '))
 
         then:
-        preview.productCode() == 'PAYHUB'
         preview.businessServiceId() == 4L
         preview.businessServiceName() == 'Custody'
         preview.fixVersion() == 'PAY 1.0'
         preview.template() == payHub.releasedAs('PAY 1.0').openedBy('Mateusz Matan', 'Custody')
         preview.shortDescription() == 'PayHub PAY 1.0: Instant payments'
-        preview.description().startsWith('Production release PAY 1.0 of PayHub (PAYHUB) in Custody.')
+        preview.description().startsWith('Production release PAY 1.0 of PayHub in Custody.')
         !preview.description().contains('Change tasks')
     }
 
@@ -384,6 +414,7 @@ class ProductionChangeServiceSpec extends Specification {
 
     def "the list syncs the open changes with one ProTech read, saves the changed ones and times the rest at once"() {
         given:
+        userDepartmentResolver.allowedBusinessServices >> [3L]
         def unchanged = issued()
         def quiet = issued(id: 9L, number: 'CHG0031003')
         def moved = issued(id: 8L, number: 'CHG0031002')
@@ -413,6 +444,7 @@ class ProductionChangeServiceSpec extends Specification {
 
     def "a list without open changes does not ask ProTech"() {
         given:
+        userDepartmentResolver.allowedBusinessServices >> [1L, 2L, 3L, 4L, 5L]
         def closed = issued(state: CLOSED)
 
         when:
@@ -427,6 +459,7 @@ class ProductionChangeServiceSpec extends Specification {
 
     def "#action keeps the stored values when ProTech #problem"() {
         given:
+        userDepartmentResolver.allowedBusinessServices >> [1L, 2L, 3L, 4L, 5L]
         def closed = issued(id: 6L, number: 'CHG0031000', state: CLOSED)
         changes.findAll() >> [issued(), closed]
         changes.load(7L) >> Optional.of(issued())

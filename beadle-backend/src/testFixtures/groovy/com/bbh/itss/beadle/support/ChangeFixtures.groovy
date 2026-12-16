@@ -40,7 +40,7 @@ class ChangeFixtures {
     }
 
     static ChangeProduct changeProduct(Map changes = [:]) {
-        copy(changes, new ChangeProduct(1L, 'CERTSCANNER', 'CertScanner', 'Technology Architecture', 3L,
+        copy(changes, new ChangeProduct(1L, 'CertScanner', 'Technology Architecture', 3L,
                 'Corporate Technology', null))
     }
 
@@ -136,7 +136,7 @@ class ChangeFixtures {
     }
 
     static ProductionChange issued(Map changes = [:]) {
-        copy(changes, ProductionChange.builder().id(7L).number('CHG0031001').productId(1L).productCode('CERTSCANNER')
+        copy(changes, ProductionChange.builder().id(7L).number('CHG0031001').productId(1L)
                 .productName('CertScanner').businessServiceId(3L).businessServiceName('Corporate Technology')
                 .fixVersion(FIX_VERSION).schedule(schedule()).shortDescription('CertScanner CERT 4.2: Expiry alerts')
                 .description('Production release CERT 4.2 of CertScanner.').template(template(release: FIX_VERSION))
@@ -162,8 +162,9 @@ class ChangeFixtures {
                     incident          : null, directBusinessService: null, problem: null, risk: 'Moderate',
                     affectedClients   : null, usersAffected: null,
                     approvers         : [l1Manager: 'Olivia Bennett', l2Manager: 'James Carter',
-                                         businessApprover: 'Rebecca Lawson', supportApprover: 'Jane Smith'],
+                                         businessApprover: 'Rebecca Lawson'],
                     downtime          : false,
+                    downtimeDuration  : null,
                     timing            : [installationStart: '18:00', installationHours: 2, validationHours: 1],
                     planning          : [testSummary       : 'Pipeline tests passed on QC.',
                                          implementationPlan: 'Deploy the services.',

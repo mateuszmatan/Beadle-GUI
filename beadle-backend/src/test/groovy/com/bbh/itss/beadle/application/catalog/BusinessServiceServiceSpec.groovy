@@ -3,6 +3,7 @@ package com.bbh.itss.beadle.application.catalog
 import com.bbh.itss.beadle.application.catalog.port.in.BusinessServiceView
 import com.bbh.itss.beadle.application.catalog.port.out.BusinessServiceRepositoryPort
 import com.bbh.itss.beadle.application.catalog.port.out.BusinessServiceUsagePort
+import com.bbh.itss.beadle.application.user.UserDepartmentResolver
 import com.bbh.itss.beadle.domain.catalog.BusinessService
 import com.bbh.itss.beadle.domain.catalog.BusinessServiceUsage
 import spock.lang.Specification
@@ -24,10 +25,12 @@ class BusinessServiceServiceSpec extends Specification {
     BusinessServiceUsagePort usage = Stub() {
         perBusinessService() >> [3L: TWO_PRODUCTS, 4L: IN_USE]
     }
-    def service = new BusinessServiceService(businessServices, usage)
+    UserDepartmentResolver userDepartmentResolver = Mock(defaultResponse: INSTANCE)
+    def service = new BusinessServiceService(businessServices, usage, userDepartmentResolver)
 
     def "business services are listed by name in any case with what the application counts for them"() {
         given:
+        userDepartmentResolver.getAllowedBusinessServices() >> [1L, 2L, 3L, 4L, 5L]
         businessServices.findAll() >> [FUND_SERVICES, AI_LAB, CORPORATE, new BusinessService(2L, 'Capital Partners', 0)]
 
         expect:
@@ -37,8 +40,18 @@ class BusinessServiceServiceSpec extends Specification {
                            new BusinessServiceView(5, 'Fund Services', 0, UNUSED)]
     }
 
+    def "only allowed business services are returned"() {
+      given:
+      userDepartmentResolver.getAllowedBusinessServices() >> [3L]
+      businessServices.findAll() >> [FUND_SERVICES, AI_LAB, CORPORATE]
+
+      expect:
+      service.list() == [new BusinessServiceView(3, 'corporate Technology', 1, TWO_PRODUCTS)]
+    }
+
     def "a new business service is stored under its trimmed name and shown unused"() {
         when:
+        userDepartmentResolver.getAllowedBusinessServices() >> [1L, 6L]
         def created = service.create(' Treasury ')
 
         then:
@@ -49,10 +62,12 @@ class BusinessServiceServiceSpec extends Specification {
 
     def "a renamed business service is shown with its usage"() {
         given:
+        userDepartmentResolver.getAllowedBusinessServices() >> [3L]
         def stored = new BusinessService(3L, 'Corporate Technology', 2)
         businessServices.load(3L) >> Optional.of(CORPORATE)
 
         when:
+        userDepartmentResolver.getAllowedBusinessServices() >> [3L]
         def renamed = service.rename(3L, 1L, 'Corporate Technology')
 
         then:
@@ -63,6 +78,7 @@ class BusinessServiceServiceSpec extends Specification {
 
     def "an unused business service is deleted"() {
         given:
+        userDepartmentResolver.getAllowedBusinessServices() >> [1L, 3L]
         businessServices.findAll() >> [AI_LAB, CORPORATE]
 
         when:
@@ -74,6 +90,7 @@ class BusinessServiceServiceSpec extends Specification {
 
     def "#refusal is refused before anything is stored"() {
         given:
+        userDepartmentResolver.getAllowedBusinessServices() >> [1L, 2L, 3L, 4L, 5L]
         businessServices.findAll() >> [AI_LAB, CORPORATE, CUSTODY, FUND_SERVICES]
         businessServices.load(3L) >> Optional.of(CORPORATE)
         businessServices.findByName('fund services') >> Optional.of(FUND_SERVICES)

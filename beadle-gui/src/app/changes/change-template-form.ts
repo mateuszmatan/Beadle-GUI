@@ -14,7 +14,9 @@ import { TemplateForm } from './change-template-model';
       <section class="card template-card" [attr.aria-label]="section.title">
         <header>
           <h3>{{ section.title }}</h3>
-          <p>{{ lead(section) }}</p>
+          @if (lead(section); as lead) {
+            <p>{{ lead }}</p>
+          }
         </header>
         @if (section.key === 'schedule' && schedule(); as changeSchedule) {
           <beadle-change-schedule
@@ -72,7 +74,7 @@ export class ChangeTemplateForm {
     SECTIONS.filter((section) => this.admin() || section.key !== 'jira'),
   );
 
-  protected lead(section: Section): string {
+  protected lead(section: Section): string | undefined {
     return (this.admin() && section.adminLead) || section.lead;
   }
 }

@@ -66,7 +66,6 @@ describe('ProductAdmin', () => {
     await load();
 
     expect(facts()).toEqual([
-      'CERT',
       'Corporate Technology',
       'Technology Architecture',
       'arch@bbh.com',
@@ -74,16 +73,15 @@ describe('ProductAdmin', () => {
     expect(page().querySelector('.facts a')?.getAttribute('href')).toBe('mailto:arch@bbh.com');
     expect(page().querySelector('table')).toBeNull();
     http.expectNone('/api/products/1');
-    expect(text(page().querySelector('.facts h2'))).toBe('Product details');
+    expect(text(page().querySelector('.facts h2'))).toBe('Product template details');
     expect([...page().querySelectorAll('.facts dt')].map((dt) => text(dt))).toEqual([
-      'Product code',
       'Business service',
       'Owner team',
       'Contact e-mail',
     ]);
     expect([...page().querySelectorAll('button')].map((button) => text(button))).toEqual([
       'Edit details',
-      'Delete product',
+      'Delete product template',
     ]);
   });
 
@@ -97,7 +95,7 @@ describe('ProductAdmin', () => {
       }),
     );
 
-    expect(facts()).toEqual(['CERT', 'No business service', '–', '–']);
+    expect(facts()).toEqual(['No business service', '–', '–']);
   });
 
   it('says why the product could not be loaded', async () => {
@@ -118,7 +116,7 @@ describe('ProductAdmin', () => {
     http.expectOne('/api/products/1').flush(stored);
     await settle();
     expect(page().querySelector('.banner')).toBeNull();
-    expect(facts()[0]).toBe('CERT');
+    expect(facts()[0]).toBe('Corporate Technology');
   });
 
   it('changes the facts in the product dialog and tells the page', async () => {
@@ -140,7 +138,7 @@ describe('ProductAdmin', () => {
       businessServiceId: null,
       product: stored,
     });
-    expect(facts()[1]).toBe('Fund Services');
+    expect(facts()[0]).toBe('Fund Services');
     expect(snack()).toContain('Cert Scanner saved');
     expect(emitted).toEqual([renamed]);
 
@@ -165,7 +163,7 @@ describe('ProductAdmin', () => {
     expect(snack()).toContain(
       'CertScanner was changed by another user. Its latest version is now shown; apply your change again.',
     );
-    expect(facts()[2]).toBe('Security');
+    expect(facts()[1]).toBe('Security');
 
     buttonOf(page(), 'Edit details').click();
     http.expectOne('/api/products/1').flush({ ...stored, version: 5 });
@@ -181,11 +179,11 @@ describe('ProductAdmin', () => {
     await load();
     const open = dialogClosing(true, true);
 
-    buttonOf(page(), 'Delete product').click();
+    buttonOf(page(), 'Delete product template').click();
     expect(open.mock.calls[0][1]?.data).toEqual({
       title: 'Delete the product CertScanner?',
       message: 'CertScanner and its change template are deleted. This cannot be undone.',
-      confirmLabel: 'Delete product',
+      confirmLabel: 'Delete product template',
       danger: true,
     });
     http
@@ -195,7 +193,7 @@ describe('ProductAdmin', () => {
     expect(snack()).toContain('CertScanner could not be deleted. Beadle cannot be reached.');
     expect(deleted).toEqual([]);
 
-    buttonOf(page(), 'Delete product').click();
+    buttonOf(page(), 'Delete product template').click();
     http.expectOne({ method: 'DELETE', url: '/api/products/1' }).flush(null);
     await fixture.whenStable();
 

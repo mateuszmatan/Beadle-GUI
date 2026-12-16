@@ -16,7 +16,9 @@ import static java.time.temporal.ChronoUnit.HOURS
 abstract class ChangeRegressionSpecification extends BeadleSpecification {
 
     static final Instant START = Instant.now().plus(3, DAYS).truncatedTo(HOURS)
-    static final String SIGNED_IN = 'Mateusz Matan'
+    static final String SIGNED_IN = 'a123456'
+
+
 
     /** Creates a change of {@code product} from the first epic of its newest FixVersion and creates its tasks. */
     protected Map create(Map product, List tasks = changeTasksJson()) {
@@ -25,14 +27,14 @@ abstract class ChangeRegressionSpecification extends BeadleSpecification {
         String epic = api.get("/api/products/$product.id/jira/epics?fixVersion=${enc(fixVersion)}&project=$key")
                 .json[0].key
         def response = api.post('/api/changes', change(product, fixVersion, [epic], [],
-                [template: templateJson(jiraProjectKey: key)]))
+                [template: templateJson(jiraProjectKey: key)]), token)
         assert response.status == 201: response
         tasks ? createTasks(response.json as Map, tasks) : response.json as Map
     }
 
     protected Map createTasks(Map change, List tasks) {
         def response = api.post("/api/changes/$change.id/tasks", [version: change.version,
-                                                                   businessServiceId: change.businessServiceId, tasks: tasks])
+                                                                   businessServiceId: change.businessServiceId, tasks: tasks], token)
         assert response.status == 200: response
         response.json as Map
     }
@@ -49,7 +51,7 @@ abstract class ChangeRegressionSpecification extends BeadleSpecification {
     }
 
     protected BeadleClient.Response callback(String path, Map body, Map<String, String> headers = [:]) {
-        api.post(path, body, [Authorization: "Bearer $SERVICE_TOKEN".toString()] + headers)
+        api.post(path, body, [Authorization: "Bearer $SERVICE_TOKEN".toString()] + headers, token)
     }
 
     protected static String enc(String text) {

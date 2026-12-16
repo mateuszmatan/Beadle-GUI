@@ -17,6 +17,9 @@ import com.bbh.itss.beadle.application.change.port.out.JiraPort;
 import com.bbh.itss.beadle.application.change.port.out.ProTechPort;
 import com.bbh.itss.beadle.application.change.port.out.ProTechPort.CreatedChange;
 import com.bbh.itss.beadle.application.change.port.out.ProductionChangeRepositoryPort;
+import com.bbh.itss.beadle.application.user.IsAdminOrUser;
+import com.bbh.itss.beadle.application.user.IsAdminOrUserOrAudit;
+import com.bbh.itss.beadle.application.user.UserDepartmentResolver;
 import com.bbh.itss.beadle.application.user.port.out.SignedInUserPort;
 import com.bbh.itss.beadle.domain.change.ApprovalRef;
 import com.bbh.itss.beadle.domain.change.ChangeProduct;
@@ -24,6 +27,7 @@ import com.bbh.itss.beadle.domain.change.ChangeSchedule;
 import com.bbh.itss.beadle.domain.change.ChangeTask;
 import com.bbh.itss.beadle.domain.change.ChangeTemplate;
 import com.bbh.itss.beadle.domain.change.JiraIssue;
+import com.bbh.itss.beadle.domain.change.JiraProject;
 import com.bbh.itss.beadle.domain.change.JiraVersion;
 import com.bbh.itss.beadle.domain.change.ProductionChange;
 import com.bbh.itss.beadle.domain.change.Reminder;
@@ -31,6 +35,7 @@ import com.bbh.itss.beadle.domain.change.SecureCodingTicket;
 import com.bbh.itss.beadle.domain.shared.InvalidRequestException;
 import com.bbh.itss.beadle.domain.shared.ValidationProblems;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PostAuthorize;
 
 import java.io.UncheckedIOException;
 import java.time.Clock;
@@ -88,13 +93,16 @@ public class ProductionChangeService implements ProductionChangesUseCase {
     private final CyberTrackPort cyberTrack;
     private final SignedInUserPort users;
     private final Clock clock;
+    private final UserDepartmentResolver userDepartmentResolver;
 
     @Override
     @WithoutTransaction
     @Audited(value = CHANGE_SYNCED, onlyWhenNoted = true)
+    @IsAdminOrUserOrAudit
     public List<ProductionChange> list(Long businessServiceId) {
         List<ProductionChange> stored = businessServiceId == null ? changes.findAll()
                 : changes.findByBusinessService(businessServiceId);
+        stored = stored.stream().filter(change -> userDepartmentResolver.getAllowedBusinessServices().contains(change.businessServiceId())).toList();
         List<ProductionChange> open = stored.stream().filter(change -> change.state().isOpen()).toList();
         if (open.isEmpty()) {
             return stored;
@@ -107,6 +115,8 @@ public class ProductionChangeService implements ProductionChangesUseCase {
     @Override
     @WithoutTransaction
     @Audited(value = CHANGE_SYNCED, onlyWhenNoted = true)
+    @IsAdminOrUserOrAudit
+    @PostAuthorize("@userDepartmentResolver.getAllowedBusinessServices().contains(returnObject.businessServiceId())")
     public ProductionChange get(long id) {
         return listed(List.of(changes.load(id).orElseThrow(() -> notFound("Change", id)))).get(0);
     }
@@ -120,6 +130,7 @@ public class ProductionChangeService implements ProductionChangesUseCase {
     @Override
     @WithoutTransaction
     @Audited(CHANGE_EDITED)
+    @IsAdminOrUser
     public ProductionChange update(long id, ChangeEditCommand command) {
         ProductionChange stored = editable(id, command.version(), command.businessServiceId());
         Instant now = now(clock);
@@ -131,6 +142,7 @@ public class ProductionChangeService implements ProductionChangesUseCase {
 
     @Override
     @WithoutTransaction
+    @IsAdminOrUserOrAudit
     public ChangeIntegrations integrations() {
         return new ChangeIntegrations(jira.jiraConnected(), proTech.proTechConnected(),
                 cyberTrack.cyberTrackConnected(), jira.reachable() && cyberTrack.reachable(), proTech.reachable());
@@ -145,6 +157,7 @@ public class ProductionChangeService implements ProductionChangesUseCase {
 
     @Override
     @WithoutTransaction
+    @IsAdminOrUser
     public List<JiraIssue> epics(long productId, String fixVersion, String project) {
         String key = projectOf(productId, project);
         return jira.epics(key, required(fixVersion));
@@ -152,6 +165,14 @@ public class ProductionChangeService implements ProductionChangesUseCase {
 
     @Override
     @WithoutTransaction
+    @IsAdminOrUser
+    public List<JiraProject> projects() {
+        return jira.projects();
+    }
+
+    @Override
+    @WithoutTransaction
+    @IsAdminOrUser
     public List<JiraIssue> stories(long productId, String fixVersion, List<String> epicKeys, String project) {
         String key = projectOf(productId, project);
         String version = required(fixVersion);
@@ -161,6 +182,7 @@ public class ProductionChangeService implements ProductionChangesUseCase {
     @Override
     @WithoutTransaction
     @Audited(CHANGE_PREVIEWED)
+    @IsAdminOrUserOrAudit
     public ProductionChange preview(ChangeCommand command) {
         return draft(command, null);
     }
@@ -168,6 +190,7 @@ public class ProductionChangeService implements ProductionChangesUseCase {
     @Override
     @WithoutTransaction
     @Audited(CHANGE_CREATED)
+    @IsAdminOrUser
     public ProductionChange create(ChangeCommand command) {
         Instant now = now(clock);
         ProductionChange draft = draft(command, now).created(now);
@@ -179,6 +202,7 @@ public class ProductionChangeService implements ProductionChangesUseCase {
     @Override
     @WithoutTransaction
     @Audited(CHANGE_TASKS_CREATED)
+    @IsAdminOrUser
     public ProductionChange createTasks(long id, ChangeTasksCommand command) {
         ProductionChange stored = editable(id, command.version(), command.businessServiceId());
         List<ChangeTask> planned = stored.plannedTasks(command.tasks());
@@ -202,6 +226,7 @@ public class ProductionChangeService implements ProductionChangesUseCase {
     @Override
     @WithoutTransaction
     @Audited(SECURE_CODING_TICKET_CREATED)
+    @IsAdminOrUser
     public ProductionChange createSecureCodingTicket(long id, SecureCodingCommand command) {
         ProductionChange stored = editable(id, command.version(), command.businessServiceId());
         SecureCodingTicket ticket = SecureCodingTicket.of(stored, command.secureCoding(),
@@ -225,6 +250,7 @@ public class ProductionChangeService implements ProductionChangesUseCase {
     @Override
     @WithoutTransaction
     @Audited(REMINDER_SENT)
+    @IsAdminOrUser
     public ProductionChange remind(long id, ReminderCommand command) {
         ProductionChange stored = changes.load(id).orElseThrow(() -> notFound("Change", id));
         requireBusinessService(stored, command.businessServiceId(), "remind the approvers of");

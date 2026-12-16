@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
+import static com.bbh.itss.beadle.application.CallContext.actingAs;
 import static java.util.Locale.ROOT;
 
 @Component
@@ -23,31 +24,35 @@ import static java.util.Locale.ROOT;
 public class DemoProducts implements ApplicationRunner {
 
     static final List<DemoProduct> CATALOGUE = List.of(
-            new DemoProduct("DOCSENSE", "DocSense", "AI Lab", "AI Lab Engineering"),
-            new DemoProduct("ADVISORAI", "Advisor Assistant", "AI Lab", "AI Lab Engineering"),
-            new DemoProduct("DEALFLOW", "DealFlow", "Capital Partners", "Private Equity Technology"),
-            new DemoProduct("LPPORTAL", "LP Portal", "Capital Partners", "Investor Reporting"),
-            new DemoProduct("ACCESSHUB", "Access Hub", "Corporate Technology", "Identity and Access"),
-            new DemoProduct("CERTSCANNER", "CertScanner", "Corporate Technology", "Technology Architecture"),
-            new DemoProduct("SAFEKEEP", "Safekeeping Ledger", "Custody", "Custody Platform"),
-            new DemoProduct("CORPACT", "Corporate Actions", "Custody", "Asset Servicing"),
-            new DemoProduct("PAYHUB", "Payments Hub", "Fund Services", "Payments Engineering"),
-            new DemoProduct("NAVCALC", "NAV Calculator", "Fund Services", "Fund Accounting"));
+            new DemoProduct( "DocSense", "AI Lab", "AI Lab Engineering"),
+            new DemoProduct( "Advisor Assistant", "AI Lab", "AI Lab Engineering"),
+            new DemoProduct( "DealFlow", "Capital Partners", "Private Equity Technology"),
+            new DemoProduct( "LP Portal", "Capital Partners", "Investor Reporting"),
+            new DemoProduct( "Access Hub", "Corporate Technology", "Identity and Access"),
+            new DemoProduct( "CertScanner", "Corporate Technology", "Technology Architecture"),
+            new DemoProduct( "Safekeeping Ledger", "Custody", "Custody Platform"),
+            new DemoProduct( "Corporate Actions", "Custody", "Asset Servicing"),
+            new DemoProduct( "Payments Hub", "Fund Services", "Payments Engineering"),
+            new DemoProduct( "NAV Calculator", "Fund Services", "Fund Accounting"));
 
     private final ProductsUseCase products;
     private final BusinessServicesUseCase businessServices;
 
     @Override
     public void run(ApplicationArguments args) {
-        if (!products.list(null).isEmpty()) {
-            return;
-        }
-        try (Scope startup = CallContext.actingAs(CallContext.STARTUP)) {
-            CATALOGUE.forEach(demo -> products.create(new ProductCommand(demo.code(), demo.name(),
-                    businessService(demo.businessService()), demo.team(),
-                    demo.team().toLowerCase(ROOT).replaceAll("[^a-z]+", "-") + "@bbh.com", null)));
-        }
-        log.info("Created the {} demo products", CATALOGUE.size());
+      SecurityRunner.runAsAdmin(() -> createData(args));
+    }
+
+    private void createData(ApplicationArguments args) {
+      if (!products.list(null).isEmpty()) {
+        return;
+      }
+      try (Scope ignored = actingAs(CallContext.STARTUP)) {
+        CATALOGUE.forEach(demo -> products.create(new ProductCommand(demo.name(),
+          businessService(demo.businessService()), demo.team(),
+          demo.team().toLowerCase(ROOT).replaceAll("[^a-z]+", "-") + "@bbh.com", null)));
+      }
+      log.info("Created the {} demo products", CATALOGUE.size());
     }
 
     private long businessService(String name) {
@@ -55,6 +60,6 @@ public class DemoProducts implements ApplicationRunner {
                 .findFirst().orElseGet(() -> businessServices.create(name)).id();
     }
 
-    record DemoProduct(String code, String name, String businessService, String team) {
+    record DemoProduct(String name, String businessService, String team) {
     }
 }

@@ -29,8 +29,8 @@ class BeadleAdminSpec extends BeadleSpecification {
 
         then:
         assertThat(page.locator('h1')).hasText('Beadle Admin')
-        assertThat(page.locator('nav.tab-bar a')).hasText(['Business services', 'Products'] as String[])
-        assertThat(page.locator('nav.tab-bar a.active')).hasText('Products')
+        assertThat(page.locator('nav.tab-bar a')).hasText(['Business services', 'Product templates'] as String[])
+        assertThat(page.locator('nav.tab-bar a.active')).hasText('Product templates')
 
         when:
         link('Business services', true).click()
@@ -40,8 +40,9 @@ class BeadleAdminSpec extends BeadleSpecification {
         assertThat(gridHeaders()).hasText(['Business service', 'Products', ''] as String[])
         assertThat(page.locator('section.chart')).hasCount(0)
         assertThat(page.locator('.list-header .summary')).hasText('5 business services with 2 products')
-        assertThat(page.locator('.business-services .section-help')).hasText('Every product belongs to one business service, and people ' +
-                'choose their business service to see its changes. Only an empty business service can be deleted.')
+        assertThat(page.locator('.business-services .section-help')).hasText('Business service names must exactly ' +
+                'match the names in Active Directory so that users see data in the application within the correct context. ' +
+                'Only empty business services can be deleted.')
         assertThat(buttonIn(gridRow(page.locator('body'), 'Custody'), 'Delete Custody')).isEnabled()
         assertThat(buttonIn(gridRow(page.locator('body'), 'AI Lab'), 'Delete AI Lab')).isEnabled()
 
@@ -58,6 +59,9 @@ class BeadleAdminSpec extends BeadleSpecification {
     }
 
     def "the Products tab lists the products by business service and opens the page of a product"() {
+        given:
+        api.get('/api/products/jira/projects') {[[key: 'test']]}
+
         when:
         open('/admin/products')
 
@@ -69,7 +73,7 @@ class BeadleAdminSpec extends BeadleSpecification {
 
         then:
         page.waitForURL('**/admin/products/2')
-        assertThat(facts()).hasText(['PAYHUB', 'Fund Services', 'Payments Engineering', 'payments-eng@bbh.com'] as String[])
+        assertThat(facts()).hasText(['Fund Services', 'Payments Engineering', 'payments-eng@bbh.com'] as String[])
         assertThat(page.locator('section.defaults h2')).hasText('Change template')
         assertThat(page.locator('beadle-product-admin table')).hasCount(0)
         assertThat(page.getByText('mobile-app')).hasCount(0)
@@ -78,6 +82,7 @@ class BeadleAdminSpec extends BeadleSpecification {
 
     def "an administrator adds a product and lands on its page"() {
         given:
+        api.get('/api/products/jira/projects') {[[key: 'test']]}
         api.respond('POST', '/api/products', problem(400, 'Bad Request', 'Beadle did not accept some values.',
                 [problems: [[field: 'ownerTeam', message: 'is not a BBH team']]]))
         api.get('/api/products/3/change-profile') {
@@ -89,28 +94,22 @@ class BeadleAdminSpec extends BeadleSpecification {
         buttonIn(card('Custody'), 'Add product to Custody').click()
 
         then:
-        assertThat(dialog().locator('h2')).hasText('Add product')
-        assertThat(dialog().locator('beadle-label')).hasText(['Product name', 'Product code', 'Business service', 'Owner team',
+        assertThat(dialog().locator('h2')).hasText('Add product template')
+        assertThat(dialog().locator('beadle-label')).hasText(['Product template name', 'Business service', 'Owner team',
                                                            'Contact e-mail'] as String[])
-        assertThat(hintOf(dialog(), 'Product code')).hasText('A short unique name used in reports, for example PAYHUB. Suggested from the product name.')
         assertThat(selected(dialog(), 'Business service')).hasText('Custody')
 
         when:
-        dialogButton('Add product').click()
+        dialogButton('Add product template').click()
 
         then:
-        hasErrors(dialog(), ['Product name': 'Required', 'Product code': 'Required'])
+        hasErrors(dialog(), ['Product template name': 'Required'])
         api.requests('POST', '/api/products').isEmpty()
 
         when:
-        input(dialog(), 'Product name').fill('Trade Archive')
-
-        then:
-        assertThat(input(dialog(), 'Product code')).hasValue('TRADEARCHIVE')
-
-        when:
+        input(dialog(), 'Product template name').fill('Trade Archive')
         fillIn(dialog(), ['Owner team': 'Custody'])
-        dialogButton('Add product').click()
+        dialogButton('Add product template').click()
 
         then:
         assertThat(errorOf(dialog(), 'Owner team')).hasText('is not a BBH team')
@@ -119,17 +118,17 @@ class BeadleAdminSpec extends BeadleSpecification {
         when:
         api.installProducts()
         input(dialog(), 'Owner team').fill('Custody Technology')
-        dialogButton('Add product').click()
+        dialogButton('Add product template').click()
 
         then:
         page.waitForURL('**/admin/products/3')
         assertThat(snackBar()).containsText('Trade Archive added. Fill in its change template next.')
         def request = awaitRequest('POST', '/api/products', 2)
         request.params() == [:]
-        request.json() == [code        : 'TRADEARCHIVE', name: 'Trade Archive', ownerTeam: 'Custody Technology',
+        request.json() == [name: 'Trade Archive', ownerTeam: 'Custody Technology',
                            contactEmail: null, businessServiceId: 4, version: null]
         api.product(3).name == 'Trade Archive'
-        assertThat(facts()).hasText(['TRADEARCHIVE', 'Custody', 'Custody Technology', '–'] as String[])
+        assertThat(facts()).hasText(['Custody', 'Custody Technology', '–'] as String[])
         assertThat(page.locator('section.defaults .banner.info')).containsText('Not saved yet')
         assertThat(page.locator('.defaults-header .chip')).hasText('Not filled in yet')
         assertThat(page.locator('beadle-change-tasks-form .task-row')).hasCount(2)

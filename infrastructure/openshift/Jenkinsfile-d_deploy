@@ -1,0 +1,88 @@
+library identifier: 'fas-jenkins-pipeline-shared@main',
+retriever: modernSCM([
+    $class: 'GitSCMSource',
+    credentialsId: 'is-fnda-cicd-ocsbitbucket',
+    remote: 'http://rdtools.testbbh.com:7990/scm/fmtt/fas-jenkins-pipeline-shared.git'
+])
+
+def projectDeployment = 'is-itss-bd-r'
+def sdlcProjectDeployment = 'is-itss-bd'
+def qcDockerRepo = 'qclnexusrp.testbbh.com:6053'
+def workingDir = 'infrastructure/openshift'
+
+def buildMetadata
+def qcDockerRepoPushAndPull
+
+properties([
+    parameters([
+        stringParam(name: "APP_NAME"),
+        stringParam(name: "APP_VERSION"),
+        stringParam(name: "ARTIFACT_URL"),
+        booleanParam(name: "DEPLOY", defaultValue: false, description: "Deploy the image to the project; without it the job only builds and publishes the image")
+    ])
+])
+
+openshift.withCluster() {
+    node('jenkins-agent-skopeo') {
+        stage('Git checkout') {
+            backendPipeline.checkoutCode()
+        }
+
+        stage('Fetch Artifact') {
+            backendPipeline.fetchArtifact([
+                dockerArtifactName: "${params.APP_NAME}.jar",
+                artifactUrl: params.ARTIFACT_URL,
+                workingDir: workingDir
+            ])
+        }
+
+        stage('Build') {
+            buildMetadata = backendPipeline.buildDockerImage([
+                appName: params.APP_NAME,
+                appVersion: params.APP_VERSION,
+                workingDir: workingDir,
+                openshift: openshift,
+                openshiftHelper: openshiftHelper
+            ])
+
+            qcDockerRepoPushAndPull = "${qcDockerRepo}/${params.APP_NAME}"
+        }
+
+        stage('Publish') {
+            backendPipeline.publishDockerImage([
+                internalDockerUrl: buildMetadata.internalDockerUrl,
+                buildTag: buildMetadata.buildTag,
+                appVersion: params.APP_VERSION,
+                qcDockerRepoPush: qcDockerRepoPushAndPull,
+                openshiftHelper: openshiftHelper
+            ])
+        }
+
+        stage('Deploy') {
+            if (!params.DEPLOY) {
+                echo 'Deploy skipped: run the job with DEPLOY=true to deploy the image'
+                return
+            }
+
+            backendPipeline.deployWithKustomization([
+                appName: params.APP_NAME,
+                projectDeployment: projectDeployment,
+                workingDir: workingDir,
+                gitCommitId: pipelineHelper.getGitCommitId(),
+                buildTag: buildMetadata.buildTag,
+                dockerSha256Id: buildMetadata.dockerSha256Id,
+                qcDockerRepoPull: qcDockerRepoPushAndPull,
+                openshift: openshift,
+                openshiftHelper: openshiftHelper
+            ])
+        }
+
+        stage('IAB Metadata') {
+            backendPipeline.generateSdlcFiles([
+                appName: params.APP_NAME,
+                buildTag: buildMetadata.buildTag,
+                sdlcProjectDeployment: sdlcProjectDeployment
+            ])
+        }
+    }
+}

@@ -182,16 +182,16 @@ class ActionHistoryPersistenceAdapterSpec extends PersistenceSpecification {
 
     def "the key of a change, a product, its change template and a business service is read by id"() {
         given:
-        jdbc.update('''INSERT INTO BEADLE_PRODUCT (CODE, NAME, BUSINESS_SERVICE_ID, CREATED_AT, UPDATED_AT)
-                VALUES ('AUDITED', 'Audited Product', 3, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)''')
-        long productId = jdbc.queryForObject("SELECT ID FROM BEADLE_PRODUCT WHERE CODE = 'AUDITED'", Long)
+        jdbc.update('''INSERT INTO BEADLE_PRODUCT (NAME, BUSINESS_SERVICE_ID, CREATED_AT, UPDATED_AT)
+                VALUES ('Audited Product', 3, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)''')
+        long productId = jdbc.queryForObject("SELECT ID FROM BEADLE_PRODUCT WHERE NAME = 'Audited Product'", Long)
         long changeId = changes.save(issued(id: null, version: null, number: 'CHG0077001', productId: productId))
                 .id()
 
         expect:
         keys.keyOf(CHANGE, changeId) == Optional.of('CHG0077001')
-        keys.keyOf(PRODUCT, productId) == Optional.of('AUDITED')
-        keys.keyOf(CHANGE_PROFILE, productId) == Optional.of('AUDITED')
+        keys.keyOf(PRODUCT, productId) == Optional.of('Audited Product')
+        keys.keyOf(CHANGE_PROFILE, productId) == Optional.of('Audited Product')
         keys.keyOf(BUSINESS_SERVICE, 3L) == Optional.of('Corporate Technology')
         keys.keyOf(BUSINESS_SERVICE, 9999L) == Optional.empty()
         keys.keyOf(TICKET, 1L) == Optional.empty()

@@ -6,15 +6,15 @@ import com.bbh.itss.beadle.domain.catalog.ProductDetails;
 
 import static com.bbh.itss.beadle.domain.audit.ObjectType.PRODUCT;
 
-public record ProductCommand(String code, String name, Long businessServiceId, String ownerTeam, String contactEmail,
+public record ProductCommand(String name, Long businessServiceId, String ownerTeam, String contactEmail,
                              Long version) implements AuditedObject {
 
     @Override
     public ActionObject auditedObject() {
-        return ActionObject.keyed(PRODUCT, code);
+        return ActionObject.keyed(PRODUCT, name);
     }
 
     public ProductDetails details() {
-        return new ProductDetails(code, name, ownerTeam, contactEmail, businessServiceId);
+        return new ProductDetails(name, ownerTeam, contactEmail, businessServiceId);
     }
 }

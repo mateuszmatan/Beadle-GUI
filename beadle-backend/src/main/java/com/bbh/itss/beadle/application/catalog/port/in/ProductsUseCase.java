@@ -13,6 +13,4 @@ public interface ProductsUseCase {
     ProductView update(long id, ProductCommand command);
 
     void delete(long id);
-
-    String suggestCode(String name);
 }

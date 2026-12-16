@@ -43,7 +43,7 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
 import static org.apache.commons.lang3.StringUtils.trimToNull;
 
 @Builder(toBuilder = true)
-public record ProductionChange(Long id, String number, Long productId, String productCode, String productName,
+public record ProductionChange(Long id, String number, Long productId, String productName,
                                Long businessServiceId, String businessServiceName, String openedBy, String fixVersion,
                                ChangeSchedule schedule, String shortDescription, String description,
                                ChangeTemplate template, List<String> epicKeys, List<String> storyKeys,
@@ -81,7 +81,7 @@ public record ProductionChange(Long id, String number, Long productId, String pr
             new Edited("template.problem", change -> change.template.problem()),
             new Edited("template.affectedClients", change -> change.template.affectedClients()),
             new Edited("template.usersAffected", change -> change.template.usersAffected()),
-            new Edited("template.approvers", change -> change.template.approvers()),
+            new Edited("template.approvers", change -> change.template.approvers().withSupportApprover(null)),
             new Edited("template.downtime", change -> change.template.downtime()),
             new Edited("template.planning", change -> change.template.planning()),
             new Edited("template.privilegedAccess", change -> change.template.privilegedAccess()),
@@ -109,7 +109,7 @@ public record ProductionChange(Long id, String number, Long productId, String pr
         String text = isBlank(description)
                 ? descriptionOf(product, fixVersion, schedule, released, epics, stories)
                 : description.trim();
-        return builder().productId(product.id()).productCode(product.code()).productName(product.name())
+        return builder().productId(product.id()).productName(product.name())
                 .businessServiceId(product.businessServiceId()).businessServiceName(product.businessServiceName())
                 .openedBy(openedBy)
                 .fixVersion(fixVersion)
@@ -156,7 +156,8 @@ public record ProductionChange(Long id, String number, Long productId, String pr
         String text = trimToNull(description);
         problems.require("shortDescription", summary, REQUIRED).fits("shortDescription", summary, SHORT_DESCRIPTION_MAX)
                 .require("description", text, REQUIRED).fits("description", text, DESCRIPTION_MAX);
-        ChangeTemplate edited = template == null ? null : this.template.edited(template).releasedAs(fixVersion);
+        ChangeTemplate edited = template == null ? null : this.template.edited(template).releasedAs(fixVersion)
+                .withSupportApprover(this.template.approvers().supportApprover());
         boolean moved = schedule != null
                 && !Objects.equals(schedule.installationStart(), this.schedule.installationStart());
         checkTemplateAndSchedule(edited, schedule, moved ? now : null, problems);
@@ -206,10 +207,17 @@ public record ProductionChange(Long id, String number, Long productId, String pr
         ProductionChange values = waiting ? this : remote;
         List<ChangeTask> synced = remindersKept(waiting ? tasksIn(remote) : remote.tasks);
         return toBuilder().shortDescription(values.shortDescription).description(values.description)
-                .schedule(values.schedule).template(template.edited(values.template)).tasks(synced).url(remote.url)
+                .schedule(values.schedule)
+                .template(template.edited(values.template).withSupportApprover(supportApproverIn(remote)))
+                .tasks(synced).url(remote.url)
                 .state(remote.state == IMPLEMENTATION && !approved(synced) ? CTASK_APPROVAL : remote.state)
                 .workflow(remote.workflow).approvals(approvalsIn(remote)).update(checked).syncedAt(now)
                 .syncProblem(null).build();
+    }
+
+    private String supportApproverIn(ProductionChange remote) {
+        return remote.template == null ? template.approvers().supportApprover()
+                : remote.template.approvers().supportApprover();
     }
 
     private static boolean approved(List<ChangeTask> tasks) {
@@ -264,7 +272,7 @@ public record ProductionChange(Long id, String number, Long productId, String pr
     /** A created change is filed in the audit trail under its number; a draft under the product it is drafted for. */
     @Override
     public ActionObject auditedObject() {
-        return number == null ? new ActionObject(PRODUCT, productId, productCode)
+        return number == null ? new ActionObject(PRODUCT, productId, productName)
                 : new ActionObject(CHANGE, id, number);
     }
 
@@ -288,7 +296,7 @@ public record ProductionChange(Long id, String number, Long productId, String pr
 
     static String descriptionOf(ChangeProduct product, String fixVersion, ChangeSchedule schedule,
                                 ChangeTemplate template, List<JiraIssue> epics, List<JiraIssue> stories) {
-        String head = "Production release " + fixVersion + " of " + product.name() + " (" + product.code() + ")"
+        String head = "Production release " + fixVersion + " of " + product.name()
                 + (product.businessServiceName() == null ? "" : " in " + product.businessServiceName()) + ".\n"
                 + schedule.text() + "\n\n"
                 + "Scope from Jira project " + template.jiraProjectKey() + ", FixVersion " + fixVersion + ":\n";

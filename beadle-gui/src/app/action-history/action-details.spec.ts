@@ -37,7 +37,7 @@ describe('ActionDetails', () => {
 
     expect(text(page().querySelector('h2'))).toBe('Change created: Change CHG0031001');
     expect(rows()).toEqual({
-      When: expect.stringMatching(/^15 Oct 2026, \d\d:00:05 in your time zone, /),
+      When: expect.stringMatching(/^15 Oct 2026, \d\d:00:05(?: in your time zone, .+)?$/),
       User: 'Mateusz Matan',
       Object: 'Change CHG0031001',
       Outcome: 'Success',

@@ -18,7 +18,7 @@ import { BeadleLoading } from '../ui/loading';
 import { ProductDialog, ProductDialogData } from './product-dialog';
 
 function tally(group: BusinessServiceGroup<Product>): string {
-  return counted(group.businessService?.productCount ?? group.products.length, 'product');
+  return counted(group.businessService?.productCount ?? group.products.length, 'product template');
 }
 
 @Component({
@@ -40,7 +40,7 @@ export class ProductsPage {
   protected readonly productId = (product: Product) => product.id;
   protected readonly clickable = () => 'clickable';
   protected readonly columns: GridColumn<Product>[] = [
-    { key: 'product', header: 'Product', value: (product) => product.name, minWidth: 240, flex: 2 },
+    { key: 'product', header: 'Product template', value: (product) => product.name, minWidth: 240, flex: 2 },
     {
       key: 'ownerTeam',
       header: 'Owner team',

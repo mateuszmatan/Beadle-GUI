@@ -12,7 +12,7 @@ const UNREACHABLE_PROTECH =
   'Beadle-ProTech cannot be reached, so no change can be created, changed or reminded in ProTech, and the changes show what Beadle stored last, until it is reachable again.';
 
 const UNREACHABLE_INTERNAL =
-  'Beadle-Internal cannot be reached, so the Jira FixVersions, epics and stories cannot be read and no secure coding ticket can be created, until it is reachable again.';
+  'Beadle-Internal cannot be reached, so the Jira Fix Versions, epics and stories cannot be read and no secure coding ticket can be created, until it is reachable again.';
 
 function changeText(jiraDemo: boolean, proTechDemo: boolean): string | null {
   if (jiraDemo && proTechDemo) {

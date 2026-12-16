@@ -23,9 +23,7 @@ import {
     <div class="modal-body">
       <dl class="rows">
         <dt>When</dt>
-        <dd>
-          {{ at }} <span class="muted">in your time zone, {{ zone }}</span>
-        </dd>
+        <dd>{{ at }}</dd>
         <dt>User</dt>
         <dd>{{ record.user }}</dd>
         <dt>Object</dt>
@@ -52,7 +50,6 @@ import {
       <beadle-panel class="request" [expanded]="true" #request="beadlePanel">
         <beadle-panel-header>
           <span class="panel-title">Request</span>
-          <span class="panel-description">What the action was given, as JSON without secrets</span>
           <span class="panel-toggle" aria-hidden="true">{{
             request.expanded() ? 'Hide' : 'Show'
           }}</span>

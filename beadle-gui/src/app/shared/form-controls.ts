@@ -44,6 +44,16 @@ export const integer = (
     validators: [wholeNumber, Validators.min(min), Validators.max(max), ...validators],
   });
 
+export const decimalHours = (
+  value: number | null | undefined,
+  min: number,
+  max: number,
+  ...validators: ValidatorFn[]
+)=>
+  new FormControl<number | null>(value ?? null, {
+    validators: [Validators.min(min), Validators.max(max), ...validators],
+  })
+
 export function optional(value: string | null | undefined): string | null {
   const trimmed = value?.trim();
   return trimmed ? trimmed : null;

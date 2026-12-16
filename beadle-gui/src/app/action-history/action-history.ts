@@ -14,7 +14,6 @@ import { RETRY, errorMessage } from '../core/errors';
 import { ACTION_HISTORY } from '../core/sections';
 import { Field, Fields, FieldOption, choice, line, optionsOf } from '../shared/fields';
 import { text } from '../shared/form-controls';
-import { TIME_ZONE_NOTE } from '../shared/formatting';
 import { FORM_FIELD } from '../ui/form-field';
 import { GRID, GridColumn } from '../ui/grid';
 import { BeadleLoading } from '../ui/loading';
@@ -129,9 +128,6 @@ function filtersOf(form: FormGroup): ActionFilters {
           <h2>Actions</h2>
           <span class="muted shown">{{ range() }}</span>
         </div>
-        <p class="section-help zone">
-          Select a row to see the request the action was given and its message. {{ timeZoneNote }}
-        </p>
         <beadle-grid
           label="Action History"
           [empty]="empty()"
@@ -245,7 +241,6 @@ export class ActionHistory {
   protected readonly section = ACTION_HISTORY;
   protected readonly errorMessage = errorMessage;
   protected readonly retry = RETRY;
-  protected readonly timeZoneNote = TIME_ZONE_NOTE;
   protected readonly pageSizes = PAGE_SIZES;
 
   protected readonly filters = new FormGroup({
@@ -300,8 +295,8 @@ export class ActionHistory {
       hint: 'the start of a change number, product code, ticket key or business service name',
     }),
     choice('outcome', 'Outcome', everything('Any', optionsOf(OUTCOMES)), '', 3),
-    line('from', 'From', '', 3, { type: 'date', hint: 'the first day, in your time zone' }),
-    line('to', 'To', '', 3, { type: 'date', hint: 'the last day, which counts in full' }),
+    line('from', 'From', '', 3, { type: 'date' }),
+    line('to', 'To', '', 3, { type: 'date' }),
   ]);
 
   private readonly query = computed(() =>

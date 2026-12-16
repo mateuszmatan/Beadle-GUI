@@ -12,7 +12,6 @@ import { SessionEnd } from './session-end';
 
 /** Where the browser signs in with Ping: Spring Security's OAuth2 login of the registration `ping`. */
 export const SIGN_IN_PATH = '/oauth2/authorization/ping';
-export const SIGN_OUT_PATH = '/logout';
 export const XSRF_HEADER = 'X-XSRF-TOKEN';
 /** The page to come back to after signing in, kept in the tab while the browser is at Ping. */
 export const RETURN_KEY = 'beadle.signIn.returnTo';

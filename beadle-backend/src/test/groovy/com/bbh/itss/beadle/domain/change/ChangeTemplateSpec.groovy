@@ -43,7 +43,8 @@ class ChangeTemplateSpec extends Specification {
                 .privilegedAccess(new PrivilegedAccess(null, [new PrivilegedUser(' Jane ', ' adm_jane '), null]))
                 .riskAssessment(RiskAssessment.builder().bbhWorkgroups(' 2-3 ').businessImpact(' Low ')
                         .changeComplexity(' ').build())
-                .secureCodingTicket(' SCP-1 ').secureCoding(new SecureCoding(' APO-1 ', ' ', null, ' https://qc ')).build()
+                .secureCodingTicket(' SCP-1 ').secureCoding(new SecureCoding(' APO-1 ', ' ', null, ' https://qc '))
+                .downtimeDuration(2.5).build()
         def empty = ChangeTemplate.builder().build()
 
         then:
@@ -63,19 +64,25 @@ class ChangeTemplateSpec extends Specification {
                 [Approvers.NONE, false, PrivilegedAccess.NONE, RiskAssessment.DEFAULTS, SecureCoding.NONE]
     }
 
+    def "a template keeps the downtime duration only when there is downtime"() {
+        expect:
+        ChangeTemplate.builder().downtime(true).downtimeDuration(2.5).build().downtimeDuration() == 2.5
+        ChangeTemplate.builder().downtime(false).downtimeDuration(2.5).build().downtimeDuration() == null
+    }
+
     def "a template computes its risk from the assessment and ignores the risk it is given"() {
         expect:
         template(risk: 'High').risk() == 'Moderate'
         template(riskAssessment: null, risk: 'High').risk() == 'Low'
     }
 
-    def "the template suggested for #code takes the Jira key #key, the product name and its owner team"() {
+    def "the template suggested for #name takes the Jira key #key, the product name and its owner team"() {
         when:
-        def suggested = suggestedFor(code, 'Product', owner)
+        def suggested = suggestedFor(name, owner)
 
         then:
         suggested == ChangeTemplate.builder().jiraProjectKey(key).assignmentGroup(group).category('Application')
-                .type(STANDARD).configurationItem('Product')
+                .type(STANDARD).configurationItem(name)
                 .timing(new Timing('18:00', 2, 1)).planning(Planning.SUGGESTED).build()
         suggested.risk() == 'Low'
         Planning.SUGGESTED == new Planning(TEST_SUMMARY, IMPLEMENTATION_PLAN, VALIDATION_PLAN, BACKOUT_PLAN,
@@ -86,16 +93,16 @@ class ChangeTemplateSpec extends Specification {
         problems(suggested) == []
 
         where:
-        code          | owner || key      | group
+        name          | owner || key      | group
         'CERTSCANNER' | 'TA'  || 'CERT'   | 'TA'
-        'PAYHUB'      | null  || 'PAYHUB' | 'Product Support'
-        'fx-rates_2'  | ' '   || 'FXRA'   | 'Product Support'
+        'PAYHUB'      | null  || 'PAYHUB' | 'PAYHUB Support'
+        'fx-rates_2'  | ' '   || 'FXRA'   | 'fx-rates_2 Support'
     }
 
     def "the suggested template fits the columns of a long product name"() {
         when:
-        def suggested = suggestedFor('LONG', 'N' * 195, null)
-        def multibyte = suggestedFor('LONG', 'Ł' * 200, null)
+        def suggested = suggestedFor('N' * 195, null)
+        def multibyte = suggestedFor('W' * 400, null)
 
         then:
         suggested.assignmentGroup().getBytes('UTF-8').length <= GROUP_MAX

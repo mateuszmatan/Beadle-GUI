@@ -2,7 +2,6 @@ package com.bbh.itss.beadle.support
 
 import groovy.transform.Canonical
 
-import java.net.CookieManager
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
@@ -20,7 +19,7 @@ import static java.time.Duration.ofSeconds
  */
 class BeadleClient {
 
-    static final CookieManager SHARED_COOKIES = new CookieManager()
+    static final CookieManager SHARED_COOKIES = new CookieManager(null, CookiePolicy.ACCEPT_ALL)
 
     final String baseUrl
     final CookieManager cookies
@@ -50,15 +49,15 @@ class BeadleClient {
     }
 
     Response get(String path) {
-        send(request(path).GET())
+        send(request(path, null).GET())
     }
 
-    Response post(String path, Object body = null) {
-        send(request(path).POST(body == null ? noBody() : json(body)))
+    Response post(String path, Object body = null, String token = null) {
+        send(request(path, token).POST(body == null ? noBody() : json(body)))
     }
 
-    Response post(String path, Object body, Map<String, String> headers) {
-        HttpRequest.Builder request = request(path)
+    Response post(String path, Object body, Map<String, String> headers, String token) {
+        HttpRequest.Builder request = request(path, token)
         headers.each { name, value -> request.header(name, value) }
         send(request.POST(json(body)))
     }
@@ -70,18 +69,22 @@ class BeadleClient {
                 .POST(ofString(body)))
     }
 
-    Response put(String path, Object body) {
-        send(request(path).PUT(json(body)))
+    Response put(String path, Object body, String token) {
+        send(request(path, token).PUT(json(body)))
     }
 
-    Response delete(String path) {
-        send(request(path).DELETE())
+    Response delete(String path, String token) {
+        send(request(path, token).DELETE())
     }
 
-    private HttpRequest.Builder request(String path) {
-        HttpRequest.newBuilder(URI.create(baseUrl + path))
-                .timeout(ofSeconds(30))
-                .header('Content-Type', 'application/json')
+    private HttpRequest.Builder request(String path, String token) {
+      def builder = HttpRequest.newBuilder(URI.create(baseUrl + path))
+        .timeout(ofSeconds(30))
+        .header('Content-Type', 'application/json')
+      if (token != null) {
+        builder.header('X-XSRF-TOKEN', token)
+      }
+      builder
     }
 
     private static HttpRequest.BodyPublisher json(Object body) {

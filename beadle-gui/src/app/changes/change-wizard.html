@@ -30,11 +30,7 @@
     @switch (stepKey()) {
       @case ('request') {
         <h2>{{ current()!.title }}</h2>
-        <p class="lead">
-          Choose your business service and the product that goes to production. The product's change
-          template fills in every step, and any value can be changed for this change. Fields marked
-          * are required.
-        </p>
+
         @if (businessServicesError(); as error) {
           <p class="choice-error">The business services could not be loaded: {{ error }}</p>
         }
@@ -56,7 +52,7 @@
             <beadle-label>Product</beadle-label>
             <select beadleInput [formControl]="productId">
               @for (product of productsOfBusinessService(); track product.id) {
-                <option [ngValue]="product.id">{{ product.name }} ({{ product.code }})</option>
+                <option [ngValue]="product.id">{{ product.name }}</option>
               }
             </select>
             @if (chosenBusinessService() !== null) {
@@ -92,7 +88,9 @@
                 filled in. An admin can set it in Beadle Admin.</span
               >
               <span class="spacer"></span>
-              <a class="btn btn-link" [routerLink]="templateLink(chosen.productId)">Set template</a>
+              @if(this.currentUser.hasAny('BEADLE_ADMIN')) {
+                <a class="btn btn-link" [routerLink]="templateLink(chosen.productId)">Set template</a>
+              }
             </div>
           }
           <beadle-template-section [form]="form" section="request" [facts]="facts()" />
@@ -112,7 +110,7 @@
             />
           </beadle-form-field>
           <beadle-form-field class="version">
-            <beadle-label>FixVersion</beadle-label>
+            <beadle-label>Fix Version</beadle-label>
             <input
               beadleInput
               autocomplete="off"
@@ -163,7 +161,7 @@
         </div>
         @if (versions.error(); as error) {
           <p class="choice-error">
-            The FixVersions could not be listed, so type the FixVersion yourself.
+            The Fix Versions could not be listed, so type the Fix Version yourself.
             {{ errorMessage(error) }}
           </p>
         }
@@ -178,7 +176,7 @@
           </p>
         }
         @if (!searched()) {
-          <p class="empty">Enter the FixVersion and find its epics.</p>
+          <p class="empty">Enter the Fix Version and find its epics.</p>
         } @else if (epics.hasValue()) {
           @if (epics.value().length) {
             <div class="issue-actions">
@@ -212,7 +210,7 @@
               }
             </div>
           } @else {
-            <p class="empty">No epic carries FixVersion {{ searched() }}.</p>
+            <p class="empty">No epic carries Fix Version {{ searched() }}.</p>
           }
         }
         <h3>Stories of the chosen epics</h3>
@@ -226,28 +224,28 @@
           </p>
         }
         @for (group of storyGroups(); track group.key) {
-          <div class="story-group">
-            <h4>
-              <span class="mono">{{ group.key }}</span> {{ group.epic?.summary }}
-            </h4>
-            @for (story of group.stories; track story.key) {
-              <beadle-checkbox
-                [checked]="storyKeys().includes(story.key)"
-                (checkedChange)="toggleStory(story.key, $event)"
-              >
-                <span class="mono key">{{ story.key }}</span> {{ story.summary }}
+            <div class="story-group" style="display: flex; flex-direction: column; gap: 6px;">
+              <h4 style="display: block; margin: 0 0 6px; font-weight: 600;">
+                <span class="mono">{{ group.key }}</span>
+                {{ group.epic?.summary }}
+              </h4>
+
+              @for (story of group.stories; track story.key) {
+              <div style="display: block; padding-left: 8px; line-height: 1.5;">
+                <span class="mono key">{{ story.key }}</span>
+                {{ story.summary }}
                 <span class="muted"> · {{ issueText(story) }}</span>
-              </beadle-checkbox>
-            } @empty {
+              </div>
+              } @empty {
               <p class="empty">
                 {{
-                  stories.isLoading()
-                    ? 'Loading its stories'
-                    : 'No story of this epic carries the FixVersion.'
+                stories.isLoading()
+                ? 'Loading its stories'
+                : 'No stories in this epic.'
                 }}
               </p>
-            }
-          </div>
+              }
+            </div>
         } @empty {
           <p class="empty">Choose an epic to see its stories.</p>
         }
@@ -257,13 +255,6 @@
           }
           @if (preview(); as draft) {
             <div class="texts">
-              <div>
-                <h3>Text sent to ProTech</h3>
-                <p class="hint">
-                  Written from the chosen epics and stories. The description includes the later
-                  steps as you complete them, and both texts can be edited.
-                </p>
-              </div>
               <beadle-change-texts
                 [shortDescription]="shortDescription"
                 [description]="description"
@@ -277,7 +268,7 @@
       @case ('schedule') {
         <h2>{{ current()!.title }}</h2>
         <p class="lead">
-          The installation starts on the release date of the FixVersion while it is ahead, otherwise
+          The installation starts on the release date of the Fix Version while it is ahead, otherwise
           on the next day, with the times of the change template. Any of these values can be
           changed.
         </p>
@@ -301,16 +292,10 @@
           <beadle-change-summary [change]="draft" />
           <p class="scope">
             {{ counted(draft.epicKeys.length, 'epic') }} and
-            {{ counted(draft.storyKeys.length, 'story', 'stories') }} of FixVersion
+            {{ counted(draft.storyKeys.length, 'story', 'stories') }} of Fix Version
             {{ draft.fixVersion }}
           </p>
           <div class="texts">
-            <div>
-              <h3>Text sent to ProTech</h3>
-              <p class="hint">
-                Written from the values above. You can edit it before you create the change.
-              </p>
-            </div>
             <beadle-change-texts
               [shortDescription]="shortDescription"
               [description]="description"
@@ -375,7 +360,7 @@
             </beadle-form-field>
           </div>
           <dl class="rows">
-            <dt>FixVersion</dt>
+            <dt>Fix Version</dt>
             <dd class="mono">{{ change.fixVersion }}</dd>
             <dt>Installation</dt>
             <dd>
@@ -431,7 +416,9 @@
       }
       @default {
         <h2>{{ current()!.title }}</h2>
-        <p class="lead">{{ current()!.lead }}</p>
+        @if (current()!.lead; as lead) {
+          <p class="lead">{{ lead }}</p>
+        }
         <beadle-template-section [form]="details()!" [section]="current()!.key" />
       }
     }

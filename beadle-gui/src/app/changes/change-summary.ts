@@ -106,12 +106,12 @@ export function summaryColumns(
       rows: [
         { term: 'Product', value: `${change.productName} (${change.productCode})` },
         { term: 'Business service of the product', value: change.businessServiceName },
-        { term: 'FixVersion', value: change.fixVersion, mono: true },
+        { term: 'Fix Version', value: change.fixVersion, mono: true },
         row('jiraProjectKey', t.jiraProjectKey, true),
         { term: 'Epics', value: keys(change.epicKeys), mono: true },
         { term: 'Stories', value: keys(change.storyKeys), mono: true },
       ],
-      note: 'FixVersion is the Jira release the change delivers.',
+      note: 'Fix Version is the Jira release the change delivers.',
     },
     schedule: {
       rows: [
@@ -127,7 +127,6 @@ export function summaryColumns(
         row('approvers.businessApprover', t.approvers.businessApprover),
         row('approvers.l1Manager', t.approvers.l1Manager),
         row('approvers.l2Manager', t.approvers.l2Manager),
-        row('approvers.supportApprover', t.approvers.supportApprover),
       ],
       note: 'They approve the change in ProTech in this order.',
     },

@@ -18,7 +18,7 @@ class ObjectKeyAdapter implements ObjectKeyPort {
     public Optional<String> keyOf(ObjectType type, long id) {
         String query = switch (type) {
             case CHANGE -> "select c.number from ProductionChangeEntity c where c.id = :id";
-            case PRODUCT, CHANGE_PROFILE -> "select p.code from ProductEntity p where p.id = :id";
+            case PRODUCT, CHANGE_PROFILE -> "select p.name from ProductEntity p where p.id = :id";
             case BUSINESS_SERVICE -> "select b.name from BusinessServiceEntity b where b.id = :id";
             case TICKET, USER -> null;
         };

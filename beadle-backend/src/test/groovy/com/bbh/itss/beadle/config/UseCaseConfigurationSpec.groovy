@@ -20,6 +20,8 @@ import com.bbh.itss.beadle.application.change.port.out.JiraPort
 import com.bbh.itss.beadle.application.change.port.out.ProTechLookupPort
 import com.bbh.itss.beadle.application.change.port.out.ProTechPort
 import com.bbh.itss.beadle.application.change.port.out.ProductionChangeRepositoryPort
+import com.bbh.itss.beadle.application.user.UserDepartmentResolver
+import com.bbh.itss.beadle.application.user.port.out.ActiveDirectoryPort
 import com.bbh.itss.beadle.application.user.port.out.SignedInUserPort
 import com.bbh.itss.beadle.domain.audit.ActionObject
 import com.bbh.itss.beadle.domain.audit.ActionRecord
@@ -58,6 +60,10 @@ class UseCaseConfigurationSpec extends Specification {
     BusinessServiceUsagePort usage = Mock()
     JiraPort jira = Mock()
     ProTechPort proTech = Mock()
+    ActiveDirectoryPort activeDirectoryPort = Mock()
+    UserDepartmentResolver userDepartmentResolver = Mock() {
+      getAllowedBusinessServices() >> [1L, 2L]
+    }
     CyberTrackPort cyberTrack = Mock()
     ActionHistoryPort history = Mock() {
         record(_ as ActionRecord) >> { ActionRecord row -> calls << "audit ${row.action()} ${transactionState()}"; row }
@@ -80,6 +86,8 @@ class UseCaseConfigurationSpec extends Specification {
             .withBean(SignedInUserPort, { { -> 'Mateusz Matan' } as SignedInUserPort } as Supplier<SignedInUserPort>)
             .withBean(Clock, { systemUTC() } as Supplier<Clock>)
             .withBean(ActionHistoryPort, { history } as Supplier<ActionHistoryPort>)
+            .withBean(ActiveDirectoryPort, { activeDirectoryPort } as Supplier<ActiveDirectoryPort>)
+            .withBean(UserDepartmentResolver, { userDepartmentResolver } as Supplier<UserDepartmentResolver>)
             .withBean(ObjectKeyPort, { Mock(ObjectKeyPort) { keyOf(*_) >> Optional.empty() } } as Supplier<ObjectKeyPort>)
 
     def "every use case of Beadle is a bean behind a transactional proxy that audits the annotated methods inside the transaction"() {
@@ -114,7 +122,6 @@ class UseCaseConfigurationSpec extends Specification {
         businessServices.findAll() >> { calls << 'business services ' + transactionState(); [new BusinessService(3L, 'Custody', 0)] }
         products.findAll() >> { calls << 'products ' + transactionState(); [] }
         products.businessServiceExists(3L) >> true
-        products.findProductByCode(_) >> Optional.empty()
         products.findProductByName(_) >> Optional.empty()
         products.save(_ as Product) >> { Product product ->
             calls << 'save ' + transactionState()
@@ -124,7 +131,7 @@ class UseCaseConfigurationSpec extends Specification {
         when:
         runner.run { ApplicationContext context ->
             context.getBean(ProductsUseCase).list(null)
-            context.getBean(ProductsUseCase).create(new ProductCommand('CERT', 'CertScanner', 3L, null, null, null))
+            context.getBean(ProductsUseCase).create(new ProductCommand('CertScanner', 3L, null, null, null))
         }
 
         then:

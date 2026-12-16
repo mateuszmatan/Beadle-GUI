@@ -49,6 +49,7 @@ describe('ProductPage', () => {
     http.expectOne('/api/business-services').flush([]);
     await settle();
     http.expectOne('/api/changes/options').flush(changeOptions());
+    http.expectOne('/api/products/jira/projects').flush([{ key: 'CERT' }]);
     await settle();
   }
 
@@ -77,15 +78,15 @@ describe('ProductPage', () => {
 
     expect(
       [...page().querySelectorAll('.breadcrumb a, .breadcrumb span:not(.sep)')].map(text),
-    ).toEqual(['Beadle Admin', 'Products', 'CertScanner']);
+    ).toEqual(['Beadle Admin', 'Product templates', 'CertScanner']);
     expect(text(page().querySelector('h1'))).toBe('CertScanner');
     expect(text(page().querySelector('.banner.info'))).toBe(
       'Not saved yet. Until you save it, new changes of CertScanner start with these values, suggested from its name, code and owner team.',
     );
     expect(text(page().querySelector('.defaults-header .chip'))).toBe('Not filled in yet');
     expect(page().querySelector('.defaults-header .saved-at')).toBeNull();
-    expect(text(page().querySelector('.defaults .section-help'))).toContain(
-      'Every new change of CertScanner starts with these answers',
+    expect(text(page().querySelector('.defaults .section-help'))).toEqual(
+      'Configure default values for new change request. User can modify any pre-filled field or fill in blank ones during change creation.',
     );
     expect([...page().querySelectorAll('.template-card h3')].map(text)).toEqual([
       'Request details',
@@ -160,6 +161,7 @@ describe('ProductPage', () => {
     http.expectOne('/api/products/1/change-profile').flush(changeProfile());
     await settle();
     http.expectOne('/api/changes/options').flush(changeOptions());
+    http.expectOne('/api/products/jira/projects').flush([{ key: 'CERT' }]);
     await settle();
     expect(page().querySelector('.banner')).toBeNull();
     expect(page().querySelector('beadle-change-template-form')).not.toBeNull();
@@ -210,7 +212,7 @@ describe('ProductPage', () => {
       return Promise.resolve(true);
     });
 
-    buttonOf(page(), 'Delete product').click();
+    buttonOf(page(), 'Delete product template').click();
     http.expectOne({ method: 'DELETE', url: '/api/products/1' }).flush(null);
     await settle();
 
@@ -220,7 +222,6 @@ describe('ProductPage', () => {
 
   it('does not send a template with missing values or without a change task', async () => {
     await open();
-    enter(page(), 'Jira project', 'cert-1');
     enter(page(), 'Backout plan', '');
     enter(task(1), 'Description', ' ');
 
@@ -228,9 +229,6 @@ describe('ProductPage', () => {
     fixture.detectChanges();
 
     expect(text(page().querySelector('.save-error'))).toBe('Some fields need your attention.');
-    expect(errorOf(page(), 'Jira project')).toBe(
-      '1 to 10 letters, digits or _, starting with a letter',
-    );
     expect(errorOf(page(), 'Backout plan')).toBe('Required');
     expect(errorOf(task(1), 'Description')).toBe('Required');
     http.expectNone({ method: 'PUT', url: '/api/products/1/change-profile' });

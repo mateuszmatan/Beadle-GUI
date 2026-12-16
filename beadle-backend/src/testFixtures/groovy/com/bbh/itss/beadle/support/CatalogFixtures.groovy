@@ -10,7 +10,7 @@ class CatalogFixtures {
     }
 
     static ProductDetails details(Map args = [:]) {
-        new ProductDetails(args.code as String ?: 'CERT', args.name as String ?: 'CertScanner',
+        new ProductDetails(args.name as String ?: 'CertScanner',
                 args.ownerTeam as String, args.contactEmail as String,
                 args.containsKey('businessServiceId') ? args.businessServiceId as Long : BUSINESS_SERVICE_ID)
     }

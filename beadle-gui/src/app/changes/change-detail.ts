@@ -34,6 +34,7 @@ import { ChangeTasksForm } from './change-tasks-form';
 import { taskWindow, tasksForm } from './change-tasks-model';
 import { PublishedChange } from './published-change';
 import { WorkflowProgress, stateNow } from './workflow-progress';
+import {CurrentUserService} from '../core/current-user.service';
 
 export const POLL_INTERVAL = 3000;
 export const MAX_POLLS = 25;
@@ -91,7 +92,7 @@ export function updateText(update: ChangeUpdate, now = Date.now()): string {
             <p>{{ c.shortDescription }}</p>
           </div>
           <div class="actions">
-            @if (open()) {
+            @if (open() && this.currentUser.hasAny('BEADLE_ADMIN', 'BEADLE_USER')) {
               @if (hint(); as message) {
                 <span class="muted edit-hint" id="edit-hint">{{ message }}</span>
                 <button
@@ -214,10 +215,6 @@ export function updateText(update: ChangeUpdate, now = Date.now()): string {
         </beadle-panel>
         <beadle-panel class="more" #description="beadlePanel">
           <beadle-panel-header>
-            <span class="panel-title">Text sent to ProTech</span>
-            <span class="panel-description"
-              >The description ProTech holds, written from the fields of the change</span
-            >
             <span class="panel-toggle" aria-hidden="true">{{
               description.expanded() ? 'Hide' : 'Show'
             }}</span>
@@ -275,6 +272,7 @@ export function updateText(update: ChangeUpdate, now = Date.now()): string {
   `,
 })
 export class ChangeDetail {
+  protected readonly currentUser = inject(CurrentUserService);
   readonly id = input.required({ transform: numberAttribute });
 
   private readonly api = inject(ChangesApi);

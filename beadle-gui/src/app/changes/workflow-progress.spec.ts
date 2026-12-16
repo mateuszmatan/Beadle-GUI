@@ -86,8 +86,8 @@ describe('workflow progress', () => {
     expect(STATES.map((state) => STATE_MEANINGS[state.value])).toEqual([
       'Not sent for approval yet',
       'Waiting for the business approver',
-      'Waiting for the L1 approver',
-      'Waiting for the L2 approver',
+      'Waiting for the Level 1 manager',
+      'Waiting for the Level 2 manager',
       'Waiting for the support approver',
       'Waiting for every change task to be approved',
       'Short notice: waiting for an escalated approval',
@@ -106,7 +106,7 @@ describe('workflow progress', () => {
       'Waiting for the business approver to approve the change in ProTech.',
     );
     expect(now('SECONDARY_APPROVAL')).toBe(
-      'Waiting for the L2 approver, James Carter, to approve the change in ProTech.',
+      'Waiting for the Level 2 manager, James Carter, to approve the change in ProTech.',
     );
     expect(
       now(
@@ -116,13 +116,17 @@ describe('workflow progress', () => {
             businessApprover: null,
             l1Manager: null,
             l2Manager: null,
-            supportApprover: null,
           },
         }),
       ),
-    ).toBe('Waiting for the L1 approver to approve the change in ProTech.');
+    ).toBe('Waiting for the Level 1 manager to approve the change in ProTech.');
     expect(now('SUPPORT_APPROVAL')).toBe(
-      'Waiting for the support approver, Jane Smith, to approve the change in ProTech.',
+      'Waiting for the support approver to approve the change in ProTech.',
+    );
+    const setByProTech = changeTemplate();
+    setByProTech.approvers.supportApprover = 'Kenji Watanabe';
+    expect(now('SUPPORT_APPROVAL', setByProTech)).toBe(
+      'Waiting for the support approver, Kenji Watanabe, to approve the change in ProTech.',
     );
     expect(now('CTASK_APPROVAL')).toBe(
       'Waiting for the approvers of each change task in ProTech: 0 of 1 approved. The change goes In Progress once every change task is approved.',

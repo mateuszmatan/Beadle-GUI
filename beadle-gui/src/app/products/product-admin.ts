@@ -36,21 +36,17 @@ import { ProductDialog, ProductDialogData, ProductDialogResult } from './product
       @let p = product.value();
       <section class="card facts" aria-labelledby="facts-title">
         <header class="card-header">
-          <h2 id="facts-title">Product details</h2>
+          <h2 id="facts-title">Product template details</h2>
           <div class="actions">
             <button type="button" class="btn btn-outline-primary" (click)="change()">
               Edit details
             </button>
             <button type="button" class="btn btn-link danger" (click)="delete()">
-              Delete product
+              Delete product template
             </button>
           </div>
         </header>
         <dl class="pairs">
-          <div>
-            <dt>Product code</dt>
-            <dd class="mono">{{ p.code }}</dd>
-          </div>
           <div>
             <dt>Business service</dt>
             <dd>{{ p.businessServiceName ?? noBusinessService }}</dd>
@@ -145,7 +141,7 @@ export class ProductAdmin {
         data: {
           title: `Delete the product ${product.name}?`,
           message: `${product.name} and its change template are deleted. This cannot be undone.`,
-          confirmLabel: 'Delete product',
+          confirmLabel: 'Delete product template',
           danger: true,
         },
       })

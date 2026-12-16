@@ -1,6 +1,5 @@
 <p class="tab-help">
-  Open a product to see its details and fill in its change template. Until then, its new changes
-  start with values suggested from its name, code and owner team.
+  Data defined in the product template will be used as default values when creating a new change.
 </p>
 
 <section class="card toolbar">
@@ -8,14 +7,12 @@
     beadleInput
     class="search"
     [formControl]="search"
-    placeholder="Search by product, code, team or business service"
+    placeholder="Search by product, team or business service"
     aria-label="Search products"
   />
   @if (groups()) {
     <span class="muted count">{{ total() }}</span>
   }
-  <span class="spacer"></span>
-  <button type="button" class="btn btn-primary" (click)="add()">Add product</button>
 </section>
 
 @if (products.isLoading() || businessServices.isLoading()) {
@@ -65,7 +62,7 @@
             [attr.aria-label]="'Add product to ' + businessService.name"
             (click)="add(businessService.id)"
           >
-            Add product
+            Add product template
           </button>
         } @else {
           <p class="muted hint">
@@ -75,7 +72,7 @@
       </header>
 
       @if (group.products.length === 0) {
-        <p class="muted no-products">No products in {{ group.name }} yet.</p>
+        <p class="muted no-products">No product templates in {{ group.name }} yet.</p>
       } @else {
         <beadle-grid
           [label]="'Products of ' + group.name"
@@ -90,7 +87,6 @@
               <a class="name quiet-link" [routerLink]="productLink(product.id)">{{
                 product.name
               }}</a>
-              <span class="code mono" title="Product code">{{ product.code }}</span>
             </div>
           </ng-template>
           <ng-template beadleCell="template" let-product>

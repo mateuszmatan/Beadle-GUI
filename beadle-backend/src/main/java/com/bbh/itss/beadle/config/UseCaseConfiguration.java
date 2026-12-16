@@ -1,6 +1,7 @@
 package com.bbh.itss.beadle.config;
 
 import com.bbh.itss.beadle.adapter.AuditInterceptor;
+import com.bbh.itss.beadle.application.ApplicationService;
 import com.bbh.itss.beadle.application.UseCase;
 import com.bbh.itss.beadle.application.audit.port.in.ActionHistoryUseCase;
 import org.springframework.aop.Advisor;
@@ -24,7 +25,7 @@ import static org.springframework.core.Ordered.LOWEST_PRECEDENCE;
 
 @Configuration(proxyBeanMethods = false)
 @ComponentScan(basePackageClasses = UseCase.class, useDefaultFilters = false,
-        includeFilters = @ComponentScan.Filter(type = ANNOTATION, classes = UseCase.class))
+        includeFilters = @ComponentScan.Filter(type = ANNOTATION, classes = {ApplicationService.class, UseCase.class}))
 public class UseCaseConfiguration {
 
     /** The transaction advisor wraps the audit advisor, so that an audit row can join the use case's transaction. */

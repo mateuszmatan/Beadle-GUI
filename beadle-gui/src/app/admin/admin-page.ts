@@ -11,7 +11,6 @@ import { ADMIN, ADMIN_TABS } from '../core/sections';
       <header class="page-header">
         <div>
           <h1>{{ section.heading }}</h1>
-          <p class="page-description">{{ section.description }}</p>
         </div>
       </header>
       <nav class="tab-bar" [attr.aria-label]="section.heading">

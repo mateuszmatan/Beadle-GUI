@@ -27,8 +27,6 @@ public class ProductEntity extends AuditedEntity {
     @Getter(PACKAGE)
     private Long id;
 
-    private String code;
-
     @Getter(PACKAGE)
     private String name;
 
@@ -43,12 +41,11 @@ public class ProductEntity extends AuditedEntity {
     private BusinessServiceEntity businessService;
 
     Product toDomain() {
-        return new Product(id, new ProductDetails(code, name, ownerTeam, contactEmail, businessServiceId), version(),
+        return new Product(id, new ProductDetails(name, ownerTeam, contactEmail, businessServiceId), version(),
                 updatedAt());
     }
 
     void apply(ProductDetails details) {
-        code = details.code();
         name = details.name();
         ownerTeam = details.ownerTeam();
         contactEmail = details.contactEmail();

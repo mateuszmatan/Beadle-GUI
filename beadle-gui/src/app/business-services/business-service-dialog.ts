@@ -33,7 +33,6 @@ import { FORM_FIELD } from '../ui/form-field';
           <input
             beadleInput
             formControlName="name"
-            placeholder="Fund Services"
             autocomplete="off"
             required
           />

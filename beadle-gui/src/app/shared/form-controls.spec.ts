@@ -5,7 +5,7 @@ import {
   applyFieldProblems,
   applyProblemsAt,
   commaItems,
-  controlAt,
+  controlAt, decimalHours,
   filled,
   integer,
   max,
@@ -58,6 +58,17 @@ describe('validators', () => {
     expect(text('   ', filled).hasError('required')).toBe(true);
     expect(text(' x ', filled).valid).toBe(true);
     expect(integer(0, 0, 10, filled).valid).toBe(true);
+  });
+
+  it('accepts decimal hours within the range', () => {
+    expect(decimalHours(1.5, 0 ,10).valid).toBe(true);
+    expect(decimalHours(0, 0 ,10).valid).toBe(true);
+    expect(decimalHours(10, 0 ,10).valid).toBe(true);
+    expect(decimalHours(-0.5, 0 ,10).hasError('min')).toBe(true);
+    expect(decimalHours(10.5, 0 ,10).hasError('max')).toBe(true);
+    expect(decimalHours(null, 0 ,10).valid).toBe(true);
+    expect(decimalHours(undefined, 0 ,10).value).toBeNull();
+    expect(decimalHours(null, 0 ,10, Validators.required).hasError('required')).toBe(true);
   });
 
   it('enables and disables a control only when it changes', () => {

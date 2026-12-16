@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
+import static com.bbh.itss.beadle.application.CallContext.actingAs;
 import static com.bbh.itss.beadle.domain.change.ChangeTemplate.GROUP_MAX;
 import static com.bbh.itss.beadle.domain.change.ProductionChange.SHORT_DESCRIPTION_MAX;
 import static com.bbh.itss.beadle.domain.change.RiskAssessment.LOW;
@@ -44,7 +45,6 @@ import static com.bbh.itss.beadle.domain.change.RiskAssessment.Question.PLATFORM
 import static com.bbh.itss.beadle.domain.change.RiskAssessment.Question.VALIDATION_COMPLEXITY;
 import static com.bbh.itss.beadle.domain.change.TaskDetails.suggestedTasks;
 import static com.bbh.itss.beadle.domain.shared.Text.abbreviateBytes;
-import static java.lang.Math.floorMod;
 import static java.util.Collections.shuffle;
 import static java.util.Locale.ROOT;
 import static java.util.stream.Collectors.joining;
@@ -57,7 +57,7 @@ import static org.apache.commons.lang3.StringUtils.trim;
 @Slf4j
 public class DemoChangeProfiles {
 
-    static final String PRIVILEGED_PRODUCT = "PAYHUB";
+    static final String PRIVILEGED_PRODUCT = "Payments Hub";
     static final String DATABASE_GROUP = "Database Administration";
     static final List<PrivilegedUser> PRIVILEGED_USERS = List.of(
             new PrivilegedUser("Priya Natarajan", "adm_pnatarajan"), new PrivilegedUser("Marcus Webb", "adm_mwebb"));
@@ -69,8 +69,6 @@ public class DemoChangeProfiles {
             "Samuel Price");
     private static final List<String> BUSINESS_APPROVERS = List.of("Rebecca Lawson", "Michael Grant",
             "Hannah Whitfield", "Robert Ellison", "Laura Kingsley", "Thomas Ashby");
-    private static final List<String> SUPPORT_APPROVERS = List.of("Kenji Watanabe", "Aisha Rahman", "Marcus Webb",
-            "Priya Natarajan", "Jane Smith", "Ann Lee");
     private static final List<String> START_TIMES = List.of("18:00", "19:00", "20:00");
     private static final List<String> USERS_AFFECTED = List.of(
             "Internal users of %s only; no client sees the change.",
@@ -84,9 +82,13 @@ public class DemoChangeProfiles {
     @EventListener(ApplicationReadyEvent.class)
     @Order(1)
     public void fillIn() {
-        try (Scope startup = CallContext.actingAs(CallContext.STARTUP)) {
-            log.info("Filled in the demo ProTech change template of {} product(s)", filledIn());
-        }
+      SecurityRunner.runAsAdmin(this::fillAsAdmin);
+    }
+
+    private void fillAsAdmin() {
+      try (Scope ignored = actingAs(CallContext.STARTUP)) {
+        log.info("Filled in the demo ProTech change template of {} product(s)", filledIn());
+      }
     }
 
     private int filledIn() {
@@ -99,7 +101,7 @@ public class DemoChangeProfiles {
                     profiles.save(product.id(), null, defaults, tasksFor(product, defaults));
                     filled++;
                 } catch (InvalidRequestException e) {
-                    log.warn("Skipped the demo change template of {}: {}", product.code(), e.getMessage());
+                    log.warn("Skipped the demo change template of {}: {}", product.name(), e.getMessage());
                 }
             }
         }
@@ -121,14 +123,13 @@ public class DemoChangeProfiles {
     }
 
     ChangeTemplate defaultsFor(ProductView product, ChangeTemplate suggested) {
-        Random random = new Random(product.code().hashCode());
+        Random random = new Random(product.name().hashCode());
         int level = random.nextInt(IMPACTS.size());
         List<String> managers = random.ints(0, MANAGERS.size()).distinct().limit(2).mapToObj(MANAGERS::get).toList();
         Approvers approvers = new Approvers(managers.get(0), managers.get(1),
-                BUSINESS_APPROVERS.get(random.nextInt(BUSINESS_APPROVERS.size())),
-                SUPPORT_APPROVERS.get(floorMod(product.code().hashCode(), SUPPORT_APPROVERS.size())));
+                BUSINESS_APPROVERS.get(random.nextInt(BUSINESS_APPROVERS.size())), null);
         Timing timing = new Timing(START_TIMES.get(random.nextInt(START_TIMES.size())), 2 + level, 1);
-        PrivilegedAccess access = PRIVILEGED_PRODUCT.equals(product.code())
+        PrivilegedAccess access = PRIVILEGED_PRODUCT.equals(product.name())
                 ? new PrivilegedAccess(true, PRIVILEGED_USERS) : PrivilegedAccess.NONE;
         String outside = answer(CLIENTS_OUTSIDE_BBH, level, random);
         List<String> clients = new ArrayList<>(found("clients", null).stream().map(Lookup::value).toList());
@@ -163,10 +164,10 @@ public class DemoChangeProfiles {
     }
 
     private static SecureCoding secureCodingOf(ProductView product, Random random) {
-        String code = product.code().toLowerCase(ROOT);
+        String code = product.name().toLowerCase(ROOT).replaceAll("[^A-Za-z0-9._~-]", "");
         return new SecureCoding("APO-" + (10_000 + random.nextInt(90_000)),
-                "https://bitbucket.bbh.com/projects/" + product.code() + "/repos/" + code,
-                "https://jenkins.bbh.com/job/" + product.code() + "/job/" + code + "-release/",
+                "https://bitbucket.bbh.com/projects/" + code + "/repos/" + code,
+                "https://jenkins.bbh.com/job/" + code + "/job/" + code + "-release/",
                 "https://" + code + ".qc.bbh.com");
     }
 

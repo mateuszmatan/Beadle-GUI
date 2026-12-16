@@ -27,7 +27,7 @@ export interface ChangeApprovers {
   businessApprover: string | null;
   l1Manager: string | null;
   l2Manager: string | null;
-  supportApprover: string | null;
+  supportApprover?: string | null;
 }
 
 export interface Reminder {
@@ -106,6 +106,7 @@ export interface ChangeTemplate {
   usersAffected: string | null;
   approvers: ChangeApprovers;
   downtime: boolean;
+  downtimeDuration: number;
   timing: ChangeTiming;
   planning: ChangePlanning;
   privilegedAccess: PrivilegedAccess;
@@ -156,6 +157,10 @@ export interface JiraIssue {
   status: string | null;
   epicKey: string | null;
   updated: string;
+}
+
+export interface JiraProject{
+  key: string;
 }
 
 export interface ChangeSchedule {
@@ -317,8 +322,8 @@ export const APPROVAL_STATES: { value: ApprovalState; label: string }[] = [
 
 export const APPROVAL_ROLES: { value: ApprovalRole; label: string }[] = [
   { value: 'BUSINESS', label: 'Business approver' },
-  { value: 'L1', label: 'L1 approver' },
-  { value: 'L2', label: 'L2 approver' },
+  { value: 'L1', label: 'Level 1 manager' },
+  { value: 'L2', label: 'Level 2 manager' },
   { value: 'SUPPORT', label: 'Support approver' },
 ];
 
@@ -392,6 +397,11 @@ export class ChangesApi {
   epics(productId: number, fixVersion: string): Observable<JiraIssue[]> {
     return this.http.get<JiraIssue[]>(`/api/products/${productId}/jira/epics`, {
       params: jira(fixVersion),
+    });
+  }
+
+  projects(): Observable<JiraProject[]> {
+    return this.http.get<JiraProject[]>(`/api/products/jira/projects`, {
     });
   }
 

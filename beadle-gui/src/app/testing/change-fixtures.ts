@@ -43,9 +43,9 @@ export function changeTemplate(overrides: Partial<ChangeTemplate> = {}): ChangeT
       businessApprover: null,
       l1Manager: 'Olivia Bennett',
       l2Manager: 'James Carter',
-      supportApprover: 'Jane Smith',
     },
     downtime: false,
+    downtimeDuration: 1,
     timing: { installationStart: '18:00', installationHours: 2, validationHours: 1 },
     planning: {
       testSummary: 'Pipeline tests passed on QC.',

@@ -28,8 +28,8 @@ import static java.time.Instant.EPOCH
 
 class DemoChangeProfilesSpec extends Specification {
 
-    static final List<String> DEMO_CODES = ['CERTSCANNER', 'DOCSENSE', 'ADVISORAI', 'DEALFLOW', 'LPPORTAL',
-                                            'ACCESSHUB', 'SAFEKEEP', 'CORPACT', 'PAYHUB', 'NAVCALC']
+    static final List<String> DEMO_NAMES = ['CERTSCANNER', 'DOCSENSE', 'ADVISORAI', 'DEALFLOW', 'LPPORTAL',
+                                            'ACCESSHUB', 'SAFEKEEP', 'CORPACT', 'PayHub', 'NAVCALC']
 
     static final List<String> CLIENTS = (1..8).collect { "Client $it fund".toString() }
 
@@ -44,8 +44,8 @@ class DemoChangeProfilesSpec extends Specification {
 
     def "every product without a template gets its ProTech defaults and tasks, the others are left alone"() {
         given:
-        def suggested = suggestedFor('PAYHUB', 'PayHub', 'Payments Engineering')
-        products.list(null) >> [summary(1, 'CERT'), summary(2, 'PAYHUB'), summary(3, 'FXR')]
+        def suggested = suggestedFor('PayHub', 'Payments Engineering')
+        products.list(null) >> [summary(1, 'CERT'), summary(2, 'Payments Hub'), summary(3, 'FXR')]
         Map<Long, ChangeTemplate> saved = [:]
         Map<Long, List<TaskDetails>> savedTasks = [:]
 
@@ -54,8 +54,8 @@ class DemoChangeProfilesSpec extends Specification {
 
         then:
         1 * profiles.get(1L) >> new ChangeProfileView(1L, 'CertScanner', 4L, EPOCH, template(), tasks())
-        1 * profiles.get(2L) >> ChangeProfileView.builder().productId(2L).productName('PayHub').template(suggested)
-                .tasks(suggestedTasks('PayHub', suggested.assignmentGroup())).build()
+        1 * profiles.get(2L) >> ChangeProfileView.builder().productId(2L).productName('Payments Hub').template(suggested)
+                .tasks(suggestedTasks('Payments Hub', suggested.assignmentGroup())).build()
         1 * profiles.get(3L) >> ChangeProfileView.builder().productId(3L).productName('FX Rates').template(suggested)
                 .tasks(suggestedTasks('FX Rates', suggested.assignmentGroup())).build()
         2 * profiles.save({ it in [2L, 3L] }, null, _, _) >> {
@@ -73,10 +73,10 @@ class DemoChangeProfilesSpec extends Specification {
         }
         saved[2L].privilegedAccess() == new PrivilegedAccess(true, PRIVILEGED_USERS)
         saved[3L].privilegedAccess().users() == []
-        saved[2L].assignmentGroup() == 'Team of PAYHUB Application Support'
-        savedTasks[2L].first() == suggestedTasks('PAYHUB', saved[2L].assignmentGroup()).first()
-        savedTasks[2L].last() == suggestedTasks('PAYHUB', saved[2L].assignmentGroup()).last()
-        savedTasks[2L].last().assignmentGroup() == 'Team of PAYHUB Application Support'
+        saved[2L].assignmentGroup() == 'Team of Payments Hub Application Support'
+        savedTasks[2L].first() == suggestedTasks('Payments Hub', saved[2L].assignmentGroup()).first()
+        savedTasks[2L].last() == suggestedTasks('Payments Hub', saved[2L].assignmentGroup()).last()
+        savedTasks[2L].last().assignmentGroup() == 'Team of Payments Hub Application Support'
         savedTasks[3L].first() == suggestedTasks('FXR', saved[3L].assignmentGroup()).first()
         savedTasks.values().every { it.first().releaseManagement() }
         savedTasks.every { id, chosen -> chosen.size() == (saved[id].risk() == 'Low' ? 2 : 3) }
@@ -108,10 +108,10 @@ class DemoChangeProfilesSpec extends Specification {
         def problems = new ValidationProblems()
 
         when:
-        def chosen = tasksFor(new ProductView(2, 'PAYHUB', name, null, null, 3L, 'Custody', 0, null),
+        def chosen = tasksFor(new ProductView(2, name, null, null, 3L, 'Custody', 0, null),
                 template(riskAssessment: risk(businessImpact: 'High')))
         validateTasks(chosen, problems)
-        suggestedFor('PAYHUB', name, null).validate(problems.at('template'))
+        suggestedFor(name, null).validate(problems.at('template'))
 
         then:
         reported(problems) == []
@@ -120,7 +120,7 @@ class DemoChangeProfilesSpec extends Specification {
 
     def "a product whose template ProTech refuses is skipped and the others are still filled in"() {
         given:
-        def suggested = suggestedFor('PAYHUB', 'PayHub', null)
+        def suggested = suggestedFor('PayHub', null)
         products.list(null) >> [summary(1, 'CERT'), summary(2, 'PAYHUB')]
         profiles.get(_) >> ChangeProfileView.builder().template(suggested).tasks([]).build()
 
@@ -139,7 +139,7 @@ class DemoChangeProfilesSpec extends Specification {
             find(_, _) >> { throw new UncheckedIOException('Beadle-ProTech did not answer', new IOException()) }
         }
         products.list(null) >> [summary(2, 'PAYHUB')]
-        profiles.get(2L) >> ChangeProfileView.builder().productId(2L).template(suggestedFor('PAYHUB', 'PayHub', null))
+        profiles.get(2L) >> ChangeProfileView.builder().productId(2L).template(suggestedFor('PayHub', null))
                 .tasks([]).build()
         ChangeTemplate saved = null
 
@@ -157,12 +157,12 @@ class DemoChangeProfilesSpec extends Specification {
 
     def "the demo defaults of every demo product are complete, realistic and valid"() {
         when:
-        def defaults = DEMO_CODES.collectEntries {
-            [it, seeder.defaultsFor(summary(1, it), suggestedFor(it, it, null))]
+        def defaults = DEMO_NAMES.collectEntries {
+            [it, seeder.defaultsFor(summary(1, it), suggestedFor(it, null))]
         }
 
         then:
-        defaults.every { code, ChangeTemplate template ->
+        defaults.every { name, ChangeTemplate template ->
             def problems = new ValidationProblems()
             template.validate(problems)
             def approvers = template.approvers()
@@ -179,21 +179,21 @@ class DemoChangeProfilesSpec extends Specification {
                     .indexOf(risk.clientsOutsideBbh())]
             assert CLIENTS.containsAll(named) && named.toSet().size() == named.size()
             assert template.directBusinessService() == 'Fund Accounting'
-            assert template.usersAffected().contains(code)
+            assert template.usersAffected().contains(name)
             assert template.secureCodingTicket() == null
             assert template.secureCoding().apoNumber() ==~ /APO-\d{5}/
             assert template.secureCoding().bitbucketUrl() ==
-                    "https://bitbucket.bbh.com/projects/$code/repos/${code.toLowerCase()}"
-            assert template.secureCoding().artifactLink().startsWith("https://jenkins.bbh.com/job/$code/")
-            assert template.secureCoding().qcApplicationLink() == "https://${code.toLowerCase()}.qc.bbh.com"
-            assert template.privilegedAccess().required() == (code == PRIVILEGED_PRODUCT)
+                    "https://bitbucket.bbh.com/projects/${name.toLowerCase()}/repos/${name.toLowerCase()}"
+            assert template.secureCoding().artifactLink().startsWith("https://jenkins.bbh.com/job/${name.toLowerCase()}")
+            assert template.secureCoding().qcApplicationLink() == "https://${name.toLowerCase()}.qc.bbh.com"
+            assert template.privilegedAccess().required() == (name == PRIVILEGED_PRODUCT)
             true
         }
         defaults.values()*.risk().toSet() == ['Low', 'Moderate', 'High'] as Set
         PRIVILEGED_USERS.size() == 2
     }
 
-    static ProductView summary(long id, String code) {
-        new ProductView(id, code, code, "Team of $code", null, 3L, 'Corporate Technology', 0, null)
+    static ProductView summary(long id, String name) {
+        new ProductView(id, name, "Team of $name", null, 3L, 'Corporate Technology', 0, null)
     }
 }

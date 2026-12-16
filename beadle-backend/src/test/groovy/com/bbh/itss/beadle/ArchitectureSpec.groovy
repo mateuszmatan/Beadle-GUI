@@ -56,6 +56,7 @@ class ArchitectureSpec extends Specification {
     static final String PORT_OUT = 'com.bbh.itss.beadle.application..port.out..'
     static final String[] HTTP_ADAPTERS = [HTTP, 'com.bbh.itss.beadle.adapter.out.internal..',
                                            'com.bbh.itss.beadle.adapter.out.protech..']
+    static final String SECURITY = 'org.springframework.security.access..'
     static final String[] HELPERS = ['org.apache.commons.lang3..', 'lombok..']
 
     @Shared
@@ -79,7 +80,7 @@ class ArchitectureSpec extends Specification {
                  .should().onlyDependOnClassesThat().resideInAnyPackage('java..', DOMAIN, *HELPERS),
          classes().that().resideInAPackage(APPLICATION)
                  .should().onlyDependOnClassesThat()
-                 .resideInAnyPackage('java..', DOMAIN, APPLICATION, 'org.slf4j..', *HELPERS),
+                 .resideInAnyPackage('java..', DOMAIN, APPLICATION, 'org.slf4j..', *HELPERS, SECURITY),
          noClasses().that().resideInAPackage(ADAPTER)
                  .should().dependOnClassesThat().resideInAPackage(CONFIG),
          noClasses().that().resideInAPackage(ADAPTER_IN)

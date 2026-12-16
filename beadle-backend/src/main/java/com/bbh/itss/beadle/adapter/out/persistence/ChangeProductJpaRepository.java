@@ -11,7 +11,7 @@ import java.util.Optional;
 public interface ChangeProductJpaRepository extends Repository<ProductEntity, Long> {
 
     String CHANGE_PRODUCTS = """
-            select new com.bbh.itss.beadle.domain.change.ChangeProduct(p.id, p.code, p.name, p.ownerTeam,
+            select new com.bbh.itss.beadle.domain.change.ChangeProduct(p.id, p.name, p.ownerTeam,
                 p.businessServiceId, d.name, c.template.jiraProjectKey)
             from ProductEntity p left join p.businessService d left join ChangeProfileEntity c on c.productId = p.id
             """;

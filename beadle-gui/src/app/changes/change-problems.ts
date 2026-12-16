@@ -14,7 +14,7 @@ export const NEEDS_ATTENTION: Failure = { message: ATTENTION, problems: [], relo
 const REQUEST_LABELS: Record<string, string> = {
   productId: 'Product',
   businessServiceId: 'Business service',
-  fixVersion: 'FixVersion',
+  fixVersion: 'Fix Version',
   epicKeys: 'Epics',
   storyKeys: 'Stories',
   shortDescription: 'Short description',

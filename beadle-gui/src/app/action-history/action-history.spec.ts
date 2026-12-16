@@ -118,9 +118,6 @@ describe('ActionHistory', () => {
     await open();
 
     expect(text(page().querySelector('h1'))).toBe('Action History');
-    expect(text(page().querySelector('.page-description'))).toContain(
-      'What people did in Beadle and what Beadle-ProTech and Beadle-Internal reported back',
-    );
     expect(gridHeaders(page())).toEqual([
       'At',
       'User',
@@ -146,9 +143,6 @@ describe('ActionHistory', () => {
     expect(gridCell(third, 'outcome').querySelector('.chip')?.classList).toContain('danger');
     expect(gridColumn(page(), 'user')).toEqual(['Mateusz Matan', 'Ann Lee', 'system:internal']);
     expect(text(page().querySelector('.shown'))).toBe('Rows 1–3 of 3');
-    expect(text(page().querySelector('.zone'))).toBe(
-      `Select a row to see the request the action was given and its message. ${zoneNote}`,
-    );
     expect(position()).toBe('Page 1 of 1');
     expect(disabled('Previous')).toBe(true);
     expect(disabled('Next')).toBe(true);
