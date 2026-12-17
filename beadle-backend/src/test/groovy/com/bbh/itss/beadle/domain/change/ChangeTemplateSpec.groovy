@@ -38,9 +38,10 @@ class ChangeTemplateSpec extends Specification {
                 .businessService(' Custody ').assignmentGroup(' TA ').category(' Application ').assignedTo(' Jane Smith ')
                 .type(STANDARD).release(' ').configurationItem(' CertScanner ').incident(' INC0012345 ')
                 .directBusinessService(' Certificates ').problem('').affectedClients(' Clients ')
-                .usersAffected(' Operators ').approvers(new Approvers(' Ann ', ' ', null, ' Jane Smith '))
+                .usersAffected(' Operators ').aiGeneratedCode(' No ')
+                .approvers(new Approvers(' Ann ', ' ', null, ' Jane Smith '))
                 .timing(new Timing(' 18:00 ', 2, 1)).planning(new Planning(' t ', 'i', ' ', 'b', 'f'))
-                .privilegedAccess(new PrivilegedAccess(null, [new PrivilegedUser(' Jane ', ' adm_jane '), null]))
+                .privilegedAccess(new PrivilegedAccess(null, [new PrivilegedUser(' Jane ', ' adm_jane '), null], ' Restart '))
                 .riskAssessment(RiskAssessment.builder().bbhWorkgroups(' 2-3 ').businessImpact(' Low ')
                         .changeComplexity(' ').build())
                 .secureCodingTicket(' SCP-1 ').secureCoding(new SecureCoding(' APO-1 ', ' ', null, ' https://qc '))
@@ -51,7 +52,7 @@ class ChangeTemplateSpec extends Specification {
         trimmed == ChangeTemplate.builder().jiraProjectKey('CERT').requestedFor('Ann Lee').businessService('Custody')
                 .assignmentGroup('TA').category('Application').assignedTo('Jane Smith').type(STANDARD)
                 .configurationItem('CertScanner').incident('INC0012345').directBusinessService('Certificates')
-                .affectedClients('Clients').usersAffected('Operators')
+                .affectedClients('Clients').usersAffected('Operators').aiGeneratedCode('No')
                 .approvers(new Approvers('Ann', null, null, 'Jane Smith')).downtime(false)
                 .timing(new Timing('18:00', 2, 1))
                 .planning(new Planning('t', 'i', null, 'b', 'f'))
@@ -62,6 +63,14 @@ class ChangeTemplateSpec extends Specification {
         [empty.jiraProjectKey(), empty.timing(), empty.planning(), empty.risk()] == [null, null, null, 'Low']
         [empty.approvers(), empty.downtime(), empty.privilegedAccess(), empty.riskAssessment(), empty.secureCoding()] ==
                 [Approvers.NONE, false, PrivilegedAccess.NONE, RiskAssessment.DEFAULTS, SecureCoding.NONE]
+    }
+
+    def "the action details of privileged access are trimmed and kept only while privileged access is needed"() {
+        expect:
+        new PrivilegedAccess(true, privileged(1).users(), ' Restart the services ').actionDetails() == 'Restart the services'
+        new PrivilegedAccess(true, privileged(1).users(), ' ').actionDetails() == null
+        new PrivilegedAccess(false, [], 'Restart the services').actionDetails() == null
+        new PrivilegedAccess(true, privileged(1).users()) == new PrivilegedAccess(true, privileged(1).users(), null)
     }
 
     def "a template keeps the downtime duration only when there is downtime"() {
@@ -161,7 +170,7 @@ class ChangeTemplateSpec extends Specification {
         'a privileged user is incomplete'        | [privilegedAccess: new PrivilegedAccess(true, [new PrivilegedUser('Ann', 'adm_ann'), null, new PrivilegedUser(' ', null)])] || ['template.privilegedAccess.users[1] is required', 'template.privilegedAccess.users[2].user is required', 'template.privilegedAccess.users[2].account is required']
         'the category is not on the list'        | [category: 'Software']                                      || ['template.category must be one of Application, Hardware, Infrastructure, System Software, Network, Telecom, Data Amendment, Desktop Software, Storage, Facilities, Other, Database']
         'the risk answers are not on their lists' | [riskAssessment: risk(bbhWorkgroups: '1', changeComplexity: 'Low', bbhUsers: '10', validationComplexity: 'simple', bbhApplications: '2', backoutTesting: 'Tested on QC', clientsOutsideBbh: '0', platformStatus: 'Existing platform', businessImpact: 'Minor')] || ['template.riskAssessment.bbhWorkgroups must be one of Single, 2-3, More than 3', 'template.riskAssessment.changeComplexity must be one of Simple, Moderate, Very', 'template.riskAssessment.bbhUsers must be one of Less than 5, 5-25, 26-250, All users', 'template.riskAssessment.validationComplexity must be one of Simple, Moderate, Very', 'template.riskAssessment.bbhApplications must be one of Single, Two, More than 2', 'template.riskAssessment.backoutTesting must be one of Less than 30 minutes, 30 mins - 2 hours, Greater than 2 hours, Unable to test', 'template.riskAssessment.clientsOutsideBbh must be one of No clients, Single, More than one but not all, All clients', 'template.riskAssessment.platformStatus must be one of Existing, New, Decommissioned', 'template.riskAssessment.businessImpact must be one of None, Low, Medium, High']
-        'its texts fit in characters but not in bytes' | [requestedFor: 'ł' * 101, requestedBy: 'ł' * 101, businessService: 'é' * 51, assignmentGroup: 'ł' * 101, assignedTo: 'ł' * 101, incident: 'é' * 21, directBusinessService: 'ł' * 101, affectedClients: 'ą' * 1001, usersAffected: 'ą' * 1001, secureCodingTicket: 'é' * 21, approvers: new Approvers(null, 'Zoë', 'ż' * 101, 'ż' * 101), planning: new Planning('t', 'i', 'ś' * 1001, 'b', 'f'), privilegedAccess: new PrivilegedAccess(true, [new PrivilegedUser('Ann', 'ü' * 101)])] || ['template.requestedFor is too long: it may take at most 200 bytes', 'template.requestedBy is too long: it may take at most 200 bytes', 'template.businessService is too long: it may take at most 100 bytes', 'template.assignmentGroup is too long: it may take at most 200 bytes', 'template.assignedTo is too long: it may take at most 200 bytes', 'template.incident is too long: it may take at most 40 bytes', 'template.directBusinessService is too long: it may take at most 200 bytes', 'template.affectedClients is too long: it may take at most 2000 bytes', 'template.usersAffected is too long: it may take at most 2000 bytes', 'template.secureCodingTicket is too long: it may take at most 40 bytes', 'template.approvers.businessApprover is too long: it may take at most 200 bytes', 'template.approvers.supportApprover is too long: it may take at most 200 bytes', 'template.planning.validationPlan is too long: it may take at most 2000 bytes', 'template.privilegedAccess.users[0].account is too long: it may take at most 200 bytes']
+        'its texts fit in characters but not in bytes' | [requestedFor: 'ł' * 101, requestedBy: 'ł' * 101, businessService: 'é' * 51, assignmentGroup: 'ł' * 101, assignedTo: 'ł' * 101, incident: 'é' * 21, directBusinessService: 'ł' * 101, affectedClients: 'ą' * 1001, usersAffected: 'ą' * 1001, aiGeneratedCode: 'é' * 51, secureCodingTicket: 'é' * 21, approvers: new Approvers(null, 'Zoë', 'ż' * 101, 'ż' * 101), planning: new Planning('t', 'i', 'ś' * 1001, 'b', 'f'), privilegedAccess: new PrivilegedAccess(true, [new PrivilegedUser('Ann', 'ü' * 101)], 'ą' * 1001)] || ['template.requestedFor is too long: it may take at most 200 bytes', 'template.requestedBy is too long: it may take at most 200 bytes', 'template.businessService is too long: it may take at most 100 bytes', 'template.assignmentGroup is too long: it may take at most 200 bytes', 'template.assignedTo is too long: it may take at most 200 bytes', 'template.incident is too long: it may take at most 40 bytes', 'template.directBusinessService is too long: it may take at most 200 bytes', 'template.affectedClients is too long: it may take at most 2000 bytes', 'template.usersAffected is too long: it may take at most 2000 bytes', 'template.aiGeneratedCode is too long: it may take at most 100 bytes', 'template.secureCodingTicket is too long: it may take at most 40 bytes', 'template.approvers.businessApprover is too long: it may take at most 200 bytes', 'template.approvers.supportApprover is too long: it may take at most 200 bytes', 'template.planning.validationPlan is too long: it may take at most 2000 bytes', 'template.privilegedAccess.actionDetails is too long: it may take at most 2000 bytes', 'template.privilegedAccess.users[0].account is too long: it may take at most 200 bytes']
         'its texts fill their columns'           | [requestedFor: 'ł' * 100, businessService: 'é' * 50, assignmentGroup: 'ł' * 100, incident: 'é' * 20, usersAffected: 'ą' * 1000, secureCodingTicket: 'é' * 20, approvers: new Approvers('ż' * 100, 'ż' * 100, 'ż' * 100, 'ż' * 100)] || []
     }
 
@@ -202,6 +211,18 @@ class ChangeTemplateSpec extends Specification {
                 requestedFor: 'Ann Lee', usersAffected: 'Operators', secureCodingTicket: 'APPSEC-7',
                 riskAssessment: risk(businessImpact: 'High'))
         created.edited(edits).risk() == 'High'
+    }
+
+    def "a read from ProTech keeps the downtime duration, which ProTech does not hand back, while the downtime lasts"() {
+        given:
+        def stored = template(downtime: true, downtimeDuration: 2.5)
+
+        expect:
+        stored.synced(template(downtime: true, release: 'R 9')) == template(downtime: true, downtimeDuration: 2.5,
+                release: 'R 9')
+        stored.synced(template(downtime: true, downtimeDuration: 4.0)).downtimeDuration() == 4.0
+        stored.synced(template()).downtimeDuration() == null
+        stored.synced(template(jiraProjectKey: 'OTHER', type: EMERGENCY)) == template()
     }
 
     def "a schedule is checked for presence and order: #expected"() {
@@ -267,28 +288,12 @@ class ChangeTemplateSpec extends Specification {
         '2026-10-11T00:00:00Z' || ['installationStart']
     }
 
-    def "a schedule reads as its installation, validation, first usage and downtime"() {
+    def "a Jira issue reads as its key and summary, and a Jira project as its name or else its key"() {
         expect:
-        schedule().text() == 'Installation 2026-10-10 06:00 to 10:00 UTC, post-install validation 2026-10-10 10:00' +
-                ' to 11:00 UTC, first usage 2026-10-12 08:00 UTC. No downtime.'
-        schedule(installationStart: '2026-10-09T22:00:00Z', downtimeStart: '2026-10-09T22:00:00Z',
-                downtimeEnd: '2026-10-10T02:30:00Z').text() == 'Installation 2026-10-09 22:00 to 2026-10-10 10:00 UTC,' +
-                ' post-install validation 2026-10-10 10:00 to 11:00 UTC, first usage 2026-10-12 08:00 UTC.' +
-                ' Downtime 2026-10-09 22:00 to 2026-10-10 02:30 UTC.'
-    }
-
-    def "a schedule not planned yet reads as such"() {
-        expect:
-        ChangeSchedule.UNPLANNED.text() == 'Installation not planned yet, post-install validation not planned yet,' +
-                ' first usage not planned yet. No downtime.'
-        schedule(validationEnd: null, firstUsage: null).text() == 'Installation 2026-10-10 06:00 to 10:00 UTC,' +
-                ' post-install validation not planned yet, first usage not planned yet. No downtime.'
-    }
-
-    def "a Jira issue reads as its key, summary and status"() {
-        expect:
-        new JiraIssue('CERT-1', 'Alerts', 'Done', null, LocalDate.parse('2026-10-01')).line() == 'CERT-1 Alerts (Done)'
-        new JiraIssue('CERT-2', 'Mails', null, 'CERT-1', LocalDate.parse('2026-10-01')).line() == 'CERT-2 Mails'
+        new JiraIssue('CERT-1', 'Alerts', 'Done', null, LocalDate.parse('2026-10-01')).text() == 'CERT-1 Alerts'
+        new JiraProject('FATMT', 'FATM').label() == 'FATM'
+        new JiraProject('FATMT', ' ').label() == 'FATMT'
+        new JiraProject('FATMT', null).label() == 'FATMT'
     }
 
     def "FixVersions are ordered unreleased first, then released, each newest first"() {

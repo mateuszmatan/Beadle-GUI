@@ -78,6 +78,7 @@ import static java.util.Locale.ROOT;
 import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.toMap;
 import static org.apache.commons.lang3.ObjectUtils.getIfNull;
+import static org.apache.commons.lang3.StringUtils.isBlank;
 import static org.apache.commons.lang3.StringUtils.trimToNull;
 import static org.apache.commons.lang3.Strings.CI;
 import static org.apache.commons.lang3.Strings.CS;
@@ -347,9 +348,15 @@ public class ProductionChangeService implements ProductionChangesUseCase {
         problems.fits("shortDescription", command.shortDescription(), SHORT_DESCRIPTION_MAX)
                 .fits("description", command.description(), DESCRIPTION_MAX);
         problems.throwIfAny();
-        return ProductionChange.draft(product, users.name(), version,
-                getIfNull(schedule, UNPLANNED), template, epics, stories, command.shortDescription(),
-                command.description());
+        String projectName = isBlank(command.shortDescription()) ? projectName(project) : null;
+        return ProductionChange.draft(product, users.name(), version, getIfNull(schedule, UNPLANNED), template,
+                projectName, epics, stories, command.shortDescription(), command.description());
+    }
+
+    /** The name of the Jira project for the generated short description, or its key while Jira does not list it. */
+    private String projectName(String project) {
+        return jira.projects().stream().filter(found -> CS.equals(found.key(), project)).findFirst()
+                .map(JiraProject::label).orElse(project);
     }
 
     private String jiraName(String project, String version) {

@@ -88,7 +88,7 @@ class BeadleSmokeSpec extends BeadleSpecification {
         expect:
         [['/admin/products/1', 'CertScanner', 16],
          ['/changes/4', 'CHG0031001', 0],
-         ['/changes/4/edit', 'Edit CHG0031001', 19]].every { String path, String heading, int lookups ->
+         ['/changes/4/edit', 'Edit CHG0031001', 18]].every { String path, String heading, int lookups ->
             open(path)
             assertThat(page.locator('h1').first()).containsText(heading)
             assertThat(page.locator('button.lookup svg-icon')).hasCount(lookups)

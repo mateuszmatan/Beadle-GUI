@@ -70,8 +70,8 @@ class ChangeFixtures {
                 'No clients', 'Existing', 'Low'))
     }
 
-    static PrivilegedAccess privileged(int users = 2) {
-        new PrivilegedAccess(true, (1..users).collect { new PrivilegedUser("User $it", "adm_user$it") })
+    static PrivilegedAccess privileged(int users = 2, String actionDetails = null) {
+        new PrivilegedAccess(true, (1..users).collect { new PrivilegedUser("User $it", "adm_user$it") }, actionDetails)
     }
 
     static ChangeSchedule schedule(Map changes = [:]) {
@@ -160,7 +160,7 @@ class ChangeFixtures {
                     assignmentGroup   : 'Technology Architecture', category: 'Application', assignedTo: null,
                     type              : 'STANDARD', release: null, configurationItem: 'CertScanner',
                     incident          : null, directBusinessService: null, problem: null, risk: 'Moderate',
-                    affectedClients   : null, usersAffected: null,
+                    affectedClients   : null, usersAffected: null, aiGeneratedCode: null,
                     approvers         : [l1Manager: 'Olivia Bennett', l2Manager: 'James Carter',
                                          businessApprover: 'Rebecca Lawson'],
                     downtime          : false,
@@ -171,7 +171,7 @@ class ChangeFixtures {
                                          validationPlan    : 'Run the smoke tests.',
                                          backoutPlan       : 'Redeploy the previous release.',
                                          firstUsePlan      : 'The business owner confirms the first use.'],
-                    privilegedAccess  : [required: false, users: []],
+                    privilegedAccess  : [required: false, users: [], actionDetails: null],
                     riskAssessment    : [bbhWorkgroups: 'Single', changeComplexity: 'Simple', bbhUsers: '5-25',
                                          validationComplexity: 'Simple', bbhApplications: 'Single',
                                          backoutTesting: 'Less than 30 minutes', clientsOutsideBbh: 'No clients',

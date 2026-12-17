@@ -27,7 +27,6 @@ import static com.bbh.itss.beadle.domain.change.ChangeUpdate.Status.NOT_APPLIED
 import static com.bbh.itss.beadle.domain.change.ChangeUpdate.Status.PENDING
 import static com.bbh.itss.beadle.domain.change.ChangeUpdate.requested
 import static com.bbh.itss.beadle.domain.change.ProductionChange.DESCRIPTION_MAX
-import static com.bbh.itss.beadle.domain.change.ProductionChange.SECTION_MAX
 import static com.bbh.itss.beadle.domain.change.ProductionChange.SHORT_DESCRIPTION_MAX
 import static com.bbh.itss.beadle.domain.change.ProductionChange.descriptionOf
 import static com.bbh.itss.beadle.domain.change.ProductionChange.draft
@@ -68,8 +67,9 @@ class ProductionChangeSpec extends Specification {
     def "a draft writes the texts from Jira, has no change tasks and no secure coding ticket yet but keeps its inputs"() {
         when:
         def change = draft(product, 'Mateusz Matan', FIX_VERSION, schedule(), template(planning: PLANNING,
-                secureCodingTicket: 'SCP-1', secureCoding: secureCoding()),
-                epics, stories, ' ', null)
+                secureCodingTicket: 'SCP-1', secureCoding: secureCoding(), aiGeneratedCode: 'No',
+                privilegedAccess: privileged(1, 'Restart the services.')),
+                'Certificates', epics, stories, ' ', null)
 
         then:
         [change.id(), change.number(), change.url(), change.createdAt(), change.version()] == [null] * 5
@@ -80,126 +80,89 @@ class ProductionChangeSpec extends Specification {
         change.schedule() == schedule()
         change.template() == template(planning: PLANNING, release: FIX_VERSION, requestedFor: 'Mateusz Matan',
                 requestedBy: 'Mateusz Matan', businessService: 'Corporate Technology', assignedTo: 'Mateusz Matan',
-                secureCoding: secureCoding())
+                secureCoding: secureCoding(), aiGeneratedCode: 'No',
+                privilegedAccess: privileged(1, 'Restart the services.'))
         change.epicKeys() == ['CERT-1', 'CERT-5']
         change.storyKeys() == ['CERT-2', 'CERT-6', 'CERT-3']
         [change.state(), change.workflow(), change.syncedAt(), change.syncProblem(), change.update()] ==
                 [DRAFT, [], null, null, null]
         change.state().isOpen()
-        change.shortDescription() == 'CertScanner CERT 4.2: Expiry alerts; Audit trail'
+        change.shortDescription() == '[Corporate Technology] Certificates, Fix Version: CERT 4.2'
         change.description() == '''\
-                Production release CERT 4.2 of CertScanner in Corporate Technology.
-                Installation 2026-10-10 06:00 to 10:00 UTC, post-install validation 2026-10-10 10:00 to 11:00 UTC, first usage 2026-10-12 08:00 UTC. No downtime.
+                CERT-1 Expiry alerts
+                CERT-5 Audit trail
 
-                Scope from Jira project CERT, FixVersion CERT 4.2:
-                CERT-1 Expiry alerts (Done)
-                - CERT-2 E-mail the owner (Done)
-                - CERT-3 Teams alert (Done)
-                CERT-5 Audit trail (Done)
-                - CERT-6 Record each change (Done)
-
-                Test summary:
-                Tests passed on QC.
-
-                Implementation plan:
-                Deploy the services.
-
-                Validation plan:
-                Run the smoke tests.
-
-                Backout plan:
-                Redeploy the previous release.
-
-                First use plan:
-                The owner confirms the first use.
-
-                Privileged access: not needed.
-
-                Risk: Moderate
-                Number of BBH workgroups impacted: Single
-                Complexity of the change: Simple
-                Number of BBH users impacted: 5-25
-                Complexity of validation: Simple
-                Number of applications impacted: Single
-                Backout testing & duration: Less than 30 minutes
-                Number of impacted clients outside BBH: No clients
-                Platform status: Existing
-                Business impact: Low'''.stripIndent()
+                CERT-2 E-mail the owner
+                CERT-3 Teams alert
+                CERT-6 Record each change'''.stripIndent()
         change.tasks() == []
     }
 
-    def "the description names the downtime, the privileged users, the default risk answers and the new fields"() {
-        when:
-        def text = descriptionOf(changeProduct(businessServiceName: null), 'R1', schedule(downtimeStart: '2026-10-10T06:00:00Z',
-                downtimeEnd: '2026-10-10T08:00:00Z'), template(downtime: true,
-                privilegedAccess: privileged(2), riskAssessment: RiskAssessment.DEFAULTS,
-                usersAffected: 'Fund accountants', secureCodingTicket: 'SCP-1234'), epics.take(1), [])
+    def "the short description names the business service of the request, the Jira project and the FixVersion"() {
+        expect:
+        draft(product, 'Mateusz Matan', 'August Release', schedule(), template(businessService: 'Fund Accounting'),
+                'FATM', epics, [], null, null).shortDescription() == '[Fund Accounting] FATM, Fix Version: August Release'
+        shortDescriptionOf(null, 'CERT', FIX_VERSION) == 'CERT, Fix Version: CERT 4.2'
+    }
 
-        then:
-        text.startsWith('Production release R1 of CertScanner.\n')
-        text.contains('first usage 2026-10-12 08:00 UTC. Downtime 2026-10-10 06:00 to 08:00 UTC.\n\nScope from')
-        text.contains('Scope from Jira project CERT, FixVersion R1:\nCERT-1 Expiry alerts (Done)\n\nTest summary:')
-        text.contains('\nPrivileged access needed for: User 1 (adm_user1), User 2 (adm_user2).\n')
-        text.contains('\nRisk: Low\nNumber of BBH workgroups impacted: Single\n')
-        text.endsWith('Business impact: None\n\nUsers affected:\nFund accountants\n\nSecure coding ticket: SCP-1234')
+    def "the description lists only the chosen epics and their chosen stories, without statuses or other values"() {
+        expect:
+        descriptionOf(epics.take(1), []) == 'CERT-1 Expiry alerts'
+        descriptionOf(epics.take(1), stories) == 'CERT-1 Expiry alerts\n\nCERT-2 E-mail the owner\nCERT-3 Teams alert'
+        descriptionOf([], []) == ''
     }
 
     def "texts typed by the user replace the generated ones and a given release is kept"() {
         when:
-        def change = draft(changeProduct(businessServiceId: null, businessServiceName: null), 'Mateusz Matan', FIX_VERSION, schedule(), template(release: 'Release 42'), epics, [], ' Mine ', ' My description ')
+        def change = draft(changeProduct(businessServiceId: null, businessServiceName: null), 'Mateusz Matan',
+                FIX_VERSION, schedule(), template(release: 'Release 42'), 'Certificates', epics, [], ' Mine ',
+                ' My description ')
 
         then:
         change.shortDescription() == 'Mine'
         change.description() == 'My description'
         change.template().release() == 'Release 42'
-        shortDescriptionOf(product, FIX_VERSION, []) == 'CertScanner CERT 4.2 production release'
     }
 
     def "long texts are cut to what ProTech takes"() {
         given:
         def many = (1..60).collect { epic("CERT-$it", "Epic number $it with a long summary that goes on and on") }
         def lots = (1..80).collect { story("CERT-${100 + it}", "Story $it " + 'x' * 60, 'CERT-1') }
-        def custody = changeProduct(businessServiceName: 'Custody')
-        def wordy = template(planning: new Planning(*(['p' * 2000] * 5)),
-                usersAffected: 'u' * 2000, secureCodingTicket: 's' * 40)
 
         when:
-        def summary = shortDescriptionOf(product, FIX_VERSION, many)
-        def text = descriptionOf(custody, FIX_VERSION, schedule(), template(), many, lots)
-        def longest = descriptionOf(custody, FIX_VERSION, schedule(), wordy, many, lots)
+        def summary = shortDescriptionOf('Custody', 'Certificates ' * 20, FIX_VERSION)
+        def text = descriptionOf(many, lots)
 
         then:
         bytes(summary) <= SHORT_DESCRIPTION_MAX
+        summary.startsWith('[Custody] Certificates')
         summary.endsWith('...')
         bytes(text) <= DESCRIPTION_MAX
-        text.contains('more issues in Jira.')
-        text.endsWith('Business impact: Low')
-        bytes(longest) <= DESCRIPTION_MAX
-        longest.contains('Test summary:\n' + 'p' * (SECTION_MAX - 3) + '...\n')
-        longest.contains('\n\nUsers affected:\n' + 'u' * (SECTION_MAX - 3) + '...\n\nSecure coding ticket: sss')
+        text.startsWith('CERT-1 Epic number 1 with a long summary that goes on and on\nCERT-2 ')
+        text.contains('\n\nCERT-101 Story 1 ')
+        text.endsWith('\n...and 78 more issues in Jira.')
     }
 
     def "texts with accented Jira summaries still fit the bytes of their Oracle columns"() {
         given:
         def many = (1..60).collect { epic("CERT-$it", "Épique numéro $it – résumé très détaillé " + 'é' * 20) }
         def lots = (1..80).collect { story("CERT-${100 + it}", "Story $it " + 'ż' * 60, 'CERT-1') }
-        def custody = changeProduct(businessServiceName: 'Custody')
 
         when:
-        def summary = shortDescriptionOf(product, FIX_VERSION, many)
-        def text = descriptionOf(custody, FIX_VERSION, schedule(), template(), many, lots)
+        def summary = shortDescriptionOf('Księgowość funduszy', 'Projekt ' + 'ż' * 100, FIX_VERSION)
+        def text = descriptionOf(many, lots)
 
         then:
         bytes(summary) <= SHORT_DESCRIPTION_MAX
         bytes(text) <= DESCRIPTION_MAX
-        text.contains('more issues in Jira.')
-        text.endsWith('Business impact: Low')
+        !text.contains('\n\n')
+        text.endsWith('\n...and 100 more issues in Jira.')
     }
 
     def "a created change is a draft of its create time with its number and its link"() {
         given:
         def drafted = draft(changeProduct(businessServiceName: null), null, FIX_VERSION, schedule(),
-                template().withSupportApprover(null), epics, [], null, null)
+                template().withSupportApprover(null), 'Certificates', epics, [], null, null)
 
         when:
         def created = drafted.created(CREATED).numbered('CHG0001', changeUrl('CHG0001'))
@@ -263,6 +226,7 @@ class ProductionChangeSpec extends Specification {
         'template.problem'                 | [template: template(release: FIX_VERSION, problem: 'PRB1')]
         'template.affectedClients'         | [template: template(release: FIX_VERSION, affectedClients: 'All')]
         'template.usersAffected'           | [template: template(release: FIX_VERSION, usersAffected: 'Operators')]
+        'template.aiGeneratedCode'         | [template: template(release: FIX_VERSION, aiGeneratedCode: 'Yes')]
         'template.approvers'               | [template: template(release: FIX_VERSION, approvers: Approvers.NONE)]
         'template.downtime'                | [template: template(release: FIX_VERSION, downtime: true)]
         'template.planning'                | [template: template(release: FIX_VERSION, planning: PLANNING)]
@@ -272,6 +236,17 @@ class ProductionChangeSpec extends Specification {
         'tasks'                            | [tasks: issued().tasks().take(1)]
         'tasks'                            | [tasks: issued().tasks().reverse()]
         'tasks'                            | [tasks: [issued().tasks()[0], ctask('CTASK0041002', 'Other', 'Step 2 of the CertScanner release.', OPEN)]]
+    }
+
+    def "other action details alone are a privileged access ProTech has not applied"() {
+        given:
+        def mine = issued(template: template(release: FIX_VERSION, privilegedAccess: privileged(2, 'Restart.')))
+        def other = issued(template: template(release: FIX_VERSION, privilegedAccess: privileged(2, 'Other')))
+
+        expect:
+        mine.unappliedIn(other) == ['template.privilegedAccess']
+        other.unappliedIn(mine) == ['template.privilegedAccess']
+        mine.unappliedIn(mine) == []
     }
 
     def "the support approver is ProTech's: an edit keeps it, a read from ProTech brings it and it is never unapplied"() {
@@ -296,7 +271,7 @@ class ProductionChangeSpec extends Specification {
         def all = issued(shortDescription: 'S', description: 'D',
                 schedule: new ChangeSchedule(*(1..7).collect { at("2026-11-0${it}T08:00:00Z") }),
                 template: new ChangeTemplate('OTHER', 'RF', 'RB', 'DE', 'G', 'C', 'AT', EMERGENCY, 'R', 'CI', 'I',
-                        'DBS', 'P', 'High', 'A', 'UA', Approvers.NONE, true, null, new Timing('06:00', 1, 0), PLANNING,
+                        'DBS', 'P', 'High', 'A', 'UA', 'Yes', Approvers.NONE, true, null, new Timing('06:00', 1, 0), PLANNING,
                         privileged(1), RiskAssessment.DEFAULTS, 'SCT', secureCoding()),
                 tasks: [])
         def same = issued(template: template(release: FIX_VERSION, jiraProjectKey: 'OTHER', type: EMERGENCY,
@@ -311,7 +286,7 @@ class ProductionChangeSpec extends Specification {
                                   'template.assignmentGroup', 'template.category', 'template.assignedTo',
                                   'template.release', 'template.configurationItem', 'template.incident',
                                   'template.directBusinessService', 'template.problem', 'template.affectedClients',
-                                  'template.usersAffected', 'template.approvers',
+                                  'template.usersAffected', 'template.aiGeneratedCode', 'template.approvers',
                                   'template.downtime', 'template.planning', 'template.privilegedAccess',
                                   'template.riskAssessment', 'template.secureCodingTicket', 'tasks']
         mine.unappliedIn(same) == []
@@ -335,6 +310,8 @@ class ProductionChangeSpec extends Specification {
         synced.differsFrom(stored)
         !stored.synced(issued(), NOW).differsFrom(stored)
         stored.synced(issued(), NOW).syncedAt() == NOW
+        issued(template: template(downtime: true, downtimeDuration: 2.5))
+                .synced(issued(template: template(downtime: true)), NOW).template().downtimeDuration() == 2.5
     }
 
     def "an update ProTech #outcome is #status with the paths it did not apply, checked now"() {

@@ -62,37 +62,28 @@ public record RiskAssessment(String bbhWorkgroups, String changeComplexity, Stri
         }
     }
 
-    List<String> lines() {
-        return stream(Question.values()).map(question -> question.label() + ": " + question.answerIn(this)).toList();
-    }
-
     @RequiredArgsConstructor
     public enum Question {
-        BBH_WORKGROUPS("bbhWorkgroups", "Number of BBH workgroups impacted",
-                List.of("Single", "2-3", "More than 3"), RiskAssessment::bbhWorkgroups),
-        CHANGE_COMPLEXITY("changeComplexity", "Complexity of the change",
-                List.of("Simple", "Moderate", "Very"), RiskAssessment::changeComplexity),
-        BBH_USERS("bbhUsers", "Number of BBH users impacted",
-                List.of("Less than 5", "5-25", "26-250", "All users"), RiskAssessment::bbhUsers),
-        VALIDATION_COMPLEXITY("validationComplexity", "Complexity of validation",
-                List.of("Simple", "Moderate", "Very"), RiskAssessment::validationComplexity),
-        BBH_APPLICATIONS("bbhApplications", "Number of applications impacted",
-                List.of("Single", "Two", "More than 2"), RiskAssessment::bbhApplications),
-        BACKOUT_TESTING("backoutTesting", "Backout testing & duration",
+        BBH_WORKGROUPS("bbhWorkgroups", List.of("Single", "2-3", "More than 3"), RiskAssessment::bbhWorkgroups),
+        CHANGE_COMPLEXITY("changeComplexity", List.of("Simple", "Moderate", "Very"),
+                RiskAssessment::changeComplexity),
+        BBH_USERS("bbhUsers", List.of("Less than 5", "5-25", "26-250", "All users"), RiskAssessment::bbhUsers),
+        VALIDATION_COMPLEXITY("validationComplexity", List.of("Simple", "Moderate", "Very"),
+                RiskAssessment::validationComplexity),
+        BBH_APPLICATIONS("bbhApplications", List.of("Single", "Two", "More than 2"),
+                RiskAssessment::bbhApplications),
+        BACKOUT_TESTING("backoutTesting",
                 List.of("Less than 30 minutes", "30 mins - 2 hours", "Greater than 2 hours", "Unable to test"),
                 RiskAssessment::backoutTesting),
-        CLIENTS_OUTSIDE_BBH("clientsOutsideBbh", "Number of impacted clients outside BBH",
+        CLIENTS_OUTSIDE_BBH("clientsOutsideBbh",
                 List.of("No clients", "Single", "More than one but not all", "All clients"),
                 RiskAssessment::clientsOutsideBbh),
-        PLATFORM_STATUS("platformStatus", "Platform status",
-                List.of("Existing", "New", "Decommissioned"), RiskAssessment::platformStatus),
-        BUSINESS_IMPACT("businessImpact", "Business impact",
-                List.of("None", "Low", "Medium", "High"), RiskAssessment::businessImpact);
+        PLATFORM_STATUS("platformStatus", List.of("Existing", "New", "Decommissioned"),
+                RiskAssessment::platformStatus),
+        BUSINESS_IMPACT("businessImpact", List.of("None", "Low", "Medium", "High"), RiskAssessment::businessImpact);
 
         @Getter
         private final String field;
-        @Getter
-        private final String label;
         @Getter
         private final List<String> options;
         private final Function<RiskAssessment, String> answer;

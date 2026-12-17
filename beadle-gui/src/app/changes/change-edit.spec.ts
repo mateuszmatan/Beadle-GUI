@@ -5,9 +5,11 @@ import { Router, provideRouter } from '@angular/router';
 import { MyBusinessService } from '../business-services/my-business-service';
 import { Notifier } from '../core/notifier';
 import {
+  aiGeneratedCodes,
   changeOptions,
   changeSchedule,
   changeTask,
+  changeTemplate,
   productionChange,
   releaseDetails,
   taskDetails,
@@ -28,6 +30,16 @@ describe('ChangeEdit', () => {
     ...page().querySelectorAll<HTMLElement>('beadle-change-tasks-form .task-row'),
   ];
   const stored = productionChange({
+    template: changeTemplate({
+      release: 'CERT 4.2',
+      incident: 'INC0012345',
+      aiGeneratedCode: 'No',
+      privilegedAccess: {
+        required: true,
+        users: [{ user: 'Jane Smith', account: 'adm_jsmith' }],
+        actionDetails: 'Restart the scanner.',
+      },
+    }),
     tasks: [
       changeTask(),
       changeTask({ number: 'CTASK0020002', state: 'CANCELED', details: taskDetails('Old one') }),
@@ -50,6 +62,9 @@ describe('ChangeEdit', () => {
     http.expectOne('/api/changes/7').flush(change);
     await settle();
     http.match('/api/changes/options').forEach((request) => request.flush(changeOptions()));
+    http
+      .match('/api/lookups/ai-generated-code')
+      .forEach((request) => request.flush(aiGeneratedCodes()));
     await settle();
   }
 
@@ -68,7 +83,7 @@ describe('ChangeEdit', () => {
   }
 
   async function publish() {
-    buttonOf(page(), 'Publish update to ProTech').click();
+    buttonOf(page(), 'Publish update to Service Now').click();
     await settle();
   }
 
@@ -85,20 +100,41 @@ describe('ChangeEdit', () => {
     TestBed.inject(MyBusinessService).choose(null);
   });
 
-  it('publishes the edited texts, ProTech fields and change tasks to ProTech', async () => {
+  it('publishes the edited texts, ProTech fields and change tasks to Service Now', async () => {
     const success = vi.spyOn(TestBed.inject(Notifier), 'success');
     await show();
 
     expect(text(page().querySelector('h1'))).toBe('Edit CHG0012345');
     expect(text(page().querySelector('.breadcrumb'))).toBe('Changes/CHG0012345/Edit');
-    expect(text(page().querySelector('.page-header p'))).toBe(
-      'Change any value and publish the update: it goes to ProTech immediately, and the change ' +
-        'page then shows whether ProTech applied it. Fields marked * are required.',
-    );
-    expect([...page().querySelectorAll('h2')].map(text)).toEqual([
-      'ProTech fields',
-      'Change tasks',
+    expect(text(page().querySelector('.page-header'))).toBe('Edit CHG0012345');
+    expect([...page().querySelectorAll('h2')].map(text)).toEqual(['Change fields', 'Change tasks']);
+    expect(page().querySelector('section.fields')?.hasAttribute('aria-label')).toBe(false);
+    expect(
+      [...page().querySelectorAll('section.fields > :not(beadle-change-template-form)')].map(
+        (shown) => shown.className,
+      ),
+    ).toEqual(['visually-hidden']);
+    expect([...page().querySelectorAll('.section-help')].map(text)).toEqual([
+      'A change task (CTASK) is a piece of work inside the change, done by one team. When you ' +
+        'publish, a task you add is created in ProTech and a task you remove is canceled there.',
+      'The short description and description ProTech shows for the change. They are not ' +
+        'rewritten when you change the fields above, so update them as needed.',
     ]);
+    expect(text(page().querySelector('.save-bar .btn-primary'))).toBe(
+      'Publish update to Service Now',
+    );
+    expect(fieldOf(page(), 'Incident')).toBeNull();
+    expect(
+      ['Release', 'Affected CI'].map((label) =>
+        text(fieldOf(page(), label)?.querySelector('beadle-hint')),
+      ),
+    ).toEqual(['', '']);
+    expect(text(page().querySelector('[aria-label="Privileged access"] header'))).toBe(
+      'Privileged access',
+    );
+    expect(text(selectOf(page(), 'AI generated code').selectedOptions[0])).toBe('No');
+    expect(inputOf(page(), 'Action details').value).toBe('Restart the scanner.');
+    expect(texts().querySelector('button')).toBeNull();
     expect(inputOf(texts(), 'Short description').value).toBe('CertScanner CERT 4.2: Expiry alerts');
     expect(
       ['Short description', 'Description'].map(
@@ -121,6 +157,8 @@ describe('ChangeEdit', () => {
 
     await type('Short description', ' CertScanner 4.2 ', texts());
     await type('Assignment group', 'Platform Team');
+    choose(selectOf(page(), 'AI generated code'), 'Yes - less than 50%');
+    await type('Action details', ' Restart the scanner and check its log. ');
     choose(selectOf(page(), 'Downtime'), 'Yes');
     await settle();
     expect(inputOf(page(), 'Downtime start').value).toBe(
@@ -150,7 +188,16 @@ describe('ChangeEdit', () => {
         downtimeStart: '2026-10-10T06:00:00.000Z',
         downtimeEnd: '2026-10-10T08:00:00.000Z',
       },
-      template: { ...stored.template, assignmentGroup: 'Platform Team', downtime: true },
+      template: {
+        ...stored.template,
+        assignmentGroup: 'Platform Team',
+        downtime: true,
+        aiGeneratedCode: 'Yes - less than 50%',
+        privilegedAccess: {
+          ...stored.template.privilegedAccess,
+          actionDetails: 'Restart the scanner and check its log.',
+        },
+      },
       tasks: [
         {
           number: 'CTASK0020001',

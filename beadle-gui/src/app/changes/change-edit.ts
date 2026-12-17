@@ -71,10 +71,6 @@ export type EditForm = ReturnType<typeof editForm>;
         <header class="page-header">
           <div>
             <h1>Edit {{ c.number }}</h1>
-            <p>
-              Change any value and publish the update: it goes to ProTech immediately, and the
-              change page then shows whether ProTech applied it. Fields marked * are required.
-            </p>
           </div>
         </header>
         @if (refusal(); as message) {
@@ -85,14 +81,12 @@ export type EditForm = ReturnType<typeof editForm>;
           </div>
         } @else if (form(); as f) {
           <form [formGroup]="f" (ngSubmit)="publish()" novalidate>
-            <section class="fields" aria-labelledby="protech-fields">
-              <h2 id="protech-fields">ProTech fields</h2>
-              <p class="section-help">
-                The values ProTech holds for the change, in the sections of New Change.
-              </p>
+            <section class="fields">
+              <h2 class="visually-hidden">Change fields</h2>
               <beadle-change-template-form
                 [form]="f.controls.template"
                 [facts]="facts()"
+                [hidden]="hidden"
                 [schedule]="f.controls.schedule"
               />
             </section>
@@ -116,7 +110,7 @@ export type EditForm = ReturnType<typeof editForm>;
               />
             </section>
             <beadle-save-bar
-              label="Publish update to ProTech"
+              label="Publish update to Service Now"
               [cancelLink]="changeLink(id())"
               [failure]="failure()"
               [saving]="saving()"
@@ -131,11 +125,6 @@ export type EditForm = ReturnType<typeof editForm>;
   styles: `
     .fields {
       margin-bottom: 12px;
-
-      h2 {
-        margin: 0 0 6px;
-        font-size: 15px;
-      }
     }
   `,
 })
@@ -150,6 +139,7 @@ export class ChangeEdit implements HasUnsavedChanges {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly changeLink = changePath;
+  protected readonly hidden = ['incident'];
 
   protected readonly change = rxResource({
     params: () => this.id(),

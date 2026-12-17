@@ -5,6 +5,10 @@ import com.microsoft.playwright.Locator
 
 import java.util.function.BooleanSupplier
 
+import static com.bbh.itss.beadle.frontend.support.ChangeStubs.ACTION_DETAILS
+import static com.bbh.itss.beadle.frontend.support.ChangeStubs.CERT_TASKS
+import static com.bbh.itss.beadle.frontend.support.ChangeStubs.CERT_TEMPLATE
+import static com.bbh.itss.beadle.frontend.support.ChangeStubs.details
 import static com.bbh.itss.beadle.frontend.support.BeadleStubApi.SIGNED_IN_USER
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
 import static java.time.LocalDate.now
@@ -52,7 +56,7 @@ class ChangesSpec extends BeadleSpecification {
 
         then:
         assertThat(page.locator('.empty-state h3')).hasText('No changes for AI Lab yet')
-        assertThat(link('Create change', true)).hasCount(2)
+        assertThat(link('Create change', true)).hasCount(1)
 
         when:
         choose(page.locator('.toolbar'), 'Your business service', 'Fund Services')
@@ -111,6 +115,9 @@ class ChangesSpec extends BeadleSpecification {
                 .hasText('CHG0031001 has no secure coding ticket yet. Create it in CyberTrack, the Jira project SCP.')
         assertThat(link('Create secure coding ticket', true)).hasAttribute('href', '/changes/4/secure-coding')
         assertThat(page.locator('.now')).hasText('Secondary Approval. Waiting for the Level 2 manager, James Carter, to approve the change in ProTech.')
+        assertThat(term(summary(), 'AI generated code')).hasText('not set')
+        assertThat(term(summary(), 'Needed')).hasText('No')
+        assertThat(term(summary(), 'Action details')).hasCount(0)
         assertThat(link('Edit change', true)).hasAttribute('href', '/changes/4/edit')
         awaitRequest('GET', '/api/changes/4')
 
@@ -233,7 +240,8 @@ class ChangesSpec extends BeadleSpecification {
 
         then:
         assertThat(page.locator('h1')).hasText('Edit CHG0031001')
-        assertThat(input(texts(), 'Short description')).hasValue('CertScanner CERT 4.1: Upgrade to Java 21')
+        assertThat(page.locator('.page-header p, section.fields h2:not(.visually-hidden), section.fields .section-help')).hasCount(0)
+        assertThat(input(texts(), 'Short description')).hasValue('[Corporate Technology] CertScanner, Fix Version: CERT 4.1')
         assertThat(fields().locator('.template-card h3')).hasText(['Request details', 'Approval and notification', 'Schedule',
                                                                   'Planning', 'Privileged access', 'Risk assessment',
                                                                   'Secure coding'] as String[])
@@ -241,6 +249,8 @@ class ChangesSpec extends BeadleSpecification {
                               'State'           : 'Secondary Approval', 'Requested for': SIGNED_IN_USER,
                               'Business service': 'Corporate Technology', 'Assignment group': 'Technology Architecture',
                               'Release'         : 'CERT 4.1', 'Risk': 'Moderate'])
+        assertThat(input(request(), 'Incident')).hasCount(0)
+        assertThat(selected(request(), 'AI generated code')).hasText('')
         assertThat(select(request(), 'Type')).isDisabled()
         hasValues(schedule(), ['Installation start'           : "${date}T17:00", 'Installation hours': '2',
                                'Post-install validation start': "${date}T19:00", 'Validation hours': '1',
@@ -261,13 +271,14 @@ class ChangesSpec extends BeadleSpecification {
 
         when:
         input(request(), 'Assignment group').fill('Certificate Services')
-        lookUp(request(), 'Incident', 'cert', 'INC0105126')
+        choose(request(), 'AI generated code', 'Yes - 50% or more')
         choose(schedule(), 'Downtime', 'Yes')
         input(schedule(), 'Downtime hours').fill('1')
+        choose(access(), 'How many privileged accounts', '1')
+        fillIn(access(), ['Person 1': 'Jane Smith', 'Privileged access 1': 'adm_jsmith', 'Action details': ACTION_DETAILS])
         choose(templateCard('Risk assessment'), 'Business impact', 'High')
 
         then:
-        assertThat(input(request(), 'Incident')).hasValue('INC0105126')
         assertThat(input(schedule(), 'Downtime start')).hasValue("${date}T17:00")
         assertThat(hintOf(schedule(), 'Downtime hours')).hasText(~/^Until .+, 18:00$/)
         assertThat(input(request(), 'Risk')).hasValue('High')
@@ -281,26 +292,29 @@ class ChangesSpec extends BeadleSpecification {
         fillIn(taskRows().nth(2), ['Short description': 'Notify the users', 'Description': 'Send the release notes to the users.'])
         button('Remove change task 2', true).click()
         api.protech.applying = false
-        button('Publish update to ProTech', true).click()
+        button('Publish update to Service Now', true).click()
         page.waitForURL('**/changes/4')
 
         then:
         page.evaluate('window.scrollY') == 0
         assertThat(snackBar()).containsText('Your update of CHG0031001 has been published to ProTech. This page shows when ProTech has applied it.')
         assertThat(updateBanner()).hasClass(~/\binfo\b/)
-        assertThat(updateBanner()).containsText('is waiting for ProTech: Downtime start, Downtime end, Assignment group, Incident, '
-                + 'Downtime, Risk assessment, Change tasks.')
+        assertThat(updateBanner()).containsText('is waiting for ProTech: Downtime start, Downtime end, Assignment group, '
+                + 'AI generated code, Downtime, Privileged access, Risk assessment, Change tasks.')
         with(awaitRequest('PUT', '/api/changes/4').json()) {
             version == 3
             businessServiceId == 3
-            shortDescription == 'CertScanner CERT 4.1: Upgrade to Java 21'
+            shortDescription == '[Corporate Technology] CertScanner, Fix Version: CERT 4.1'
             schedule == [installationStart: "${date}T17:00:00.000Z".toString(), installationEnd: "${date}T19:00:00.000Z".toString(),
                          validationStart  : "${date}T19:00:00.000Z".toString(), validationEnd: "${date}T20:00:00.000Z".toString(),
                          firstUsage       : "${date}T20:00:00.000Z".toString(), downtimeStart: "${date}T17:00:00.000Z".toString(),
                          downtimeEnd      : "${date}T18:00:00.000Z".toString()]
             template == CERT_TEMPLATE + [release       : 'CERT 4.1', requestedFor: SIGNED_IN_USER, requestedBy: SIGNED_IN_USER,
                                          assignedTo    : SIGNED_IN_USER, businessService: 'Corporate Technology', risk: null,
-                                         assignmentGroup: 'Certificate Services', incident: 'INC0105126', downtime: true,
+                                         assignmentGroup: 'Certificate Services', aiGeneratedCode: 'Yes - 50% or more',
+                                         downtime      : true, downtimeDuration: 1,
+                                         privilegedAccess: [required: true, users: [[user: 'Jane Smith', account: 'adm_jsmith']],
+                                                            actionDetails: ACTION_DETAILS],
                                          riskAssessment: (CERT_TEMPLATE.riskAssessment as Map) + [businessImpact: 'High'],
                                          approvers     : (CERT_TEMPLATE.approvers as Map).subMap('businessApprover', 'l1Manager', 'l2Manager')]
             tasks == [[number : 'CTASK0310011', start: "${date}T17:30:00.000Z".toString(),
@@ -327,9 +341,12 @@ class ChangesSpec extends BeadleSpecification {
                                       'Affected CI': 'CertScanner', 'Short description': 'Notify the users'])
         assertThat(selected(taskRows().nth(1), 'Importance')).hasText('3 - Moderate')
         assertThat(input(canceledTasks(), 'Number')).hasValue('CTASK0310012')
-        assertThat(term(page.locator('beadle-change-summary'), 'Assignment group')).hasText('Certificate Services')
-        assertThat(term(page.locator('beadle-change-summary'), 'Risk')).hasText('High')
-        assertThat(term(page.locator('beadle-change-summary'), 'Downtime')).hasText(~/, 17:00 to 18:00$/)
+        assertThat(term(summary(), 'Assignment group')).hasText('Certificate Services')
+        assertThat(term(summary(), 'AI generated code')).hasText('Yes - 50% or more')
+        assertThat(term(summary(), 'Risk')).hasText('High')
+        assertThat(term(summary(), 'Jane Smith')).hasText('adm_jsmith')
+        assertThat(term(summary(), 'Action details')).hasText(ACTION_DETAILS)
+        assertThat(term(summary(), 'Downtime')).hasText(~/, 17:00 to 18:00$/)
 
         when:
         link('Edit change', true).click()
@@ -375,6 +392,10 @@ class ChangesSpec extends BeadleSpecification {
         templateCard('Request details')
     }
 
+    Locator access() {
+        templateCard('Privileged access')
+    }
+
     Locator fields() {
         page.locator('section.fields')
     }
@@ -386,9 +407,5 @@ class ChangesSpec extends BeadleSpecification {
     void hasTaskNumbers(String... expected) {
         assertThat(taskRows()).hasCount(expected.length)
         expected.eachWithIndex { number, index -> assertThat(input(taskRows().nth(index), 'Number')).hasValue(number) }
-    }
-
-    Locator term(Locator scope, String label) {
-        scope.locator("dl.rows dt:text-is('${label}') + dd")
     }
 }

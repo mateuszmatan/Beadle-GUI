@@ -6,7 +6,8 @@ import static com.bbh.itss.beadle.support.RecordingHttpServer.Answer.of as reply
 
 /**
  * Beadle-Internal and Beadle-ProTech at the level of docs/CONTRACTS.md, as far as Beadle-GUI calls them: one local
- * HTTP server per test JVM ({@link #SHARED}) answers {@code /api/internal} with a Jira of two FixVersions per project,
+ * HTTP server per test JVM ({@link #SHARED}) answers {@code /api/internal} with a Jira of the projects
+ * {@link #JIRA_PROJECTS} and of every project asked for, named {@code "<key> project"}, two FixVersions per project,
  * two epics and two stories per FixVersion, and a CyberTrack that numbers its tickets; and {@code /api/protech} with a
  * ProTech that keeps the changes created on it, numbers their tasks, applies an update at once and reminds the people
  * it names. A spec moves a change in ProTech through {@link #proTechChange}. The Spring specs reach it through
@@ -38,9 +39,12 @@ class StandInServices extends RecordingHttpServer {
             'incidents'          : [[value: 'INC0104211', detail: 'Login page times out for fund accountants']],
             'problems'           : [[value: 'PRB0040112', detail: 'Connection pool exhausted at month end']],
             'clients'            : [[value: 'Alder Ridge Pension Fund', detail: 'Fund administration'],
-                                    [value: 'Bluewater Insurance Group', detail: 'Custody']]]
+                                    [value: 'Bluewater Insurance Group', detail: 'Custody']],
+            'ai-generated-code'  : ['No', 'Yes - less than 50%', 'Yes - 50% or more'].collect { [value: it, detail: null] }]
+    static final List<Map> JIRA_PROJECTS = [[key: 'CERT', name: 'CertScanner'], [key: 'PAYHUB', name: 'Payments Hub']]
 
     private final Map<String, Map> changes = [:]
+    private final Set<String> projects = [] as Set
     private int numbers = 31_000
     private int tickets = 100
 
@@ -59,7 +63,9 @@ class StandInServices extends RecordingHttpServer {
         route('GET', '/api/internal/status') { request, groups ->
             reply(200, [jira: [connected: true, mode: 'live'], cyberTrack: [connected: true, mode: 'live']])
         }
+        route('GET', '/api/internal/jira/projects') { request, groups -> reply(200, projects()) }
         route('GET', '/api/internal/jira/projects/([^/]+)/versions') { request, groups ->
+            asked(groups[0])
             reply(200, versions(groups[0]))
         }
         route('GET', '/api/internal/jira/projects/([^/]+)/epics') { request, groups ->
@@ -96,9 +102,17 @@ class StandInServices extends RecordingHttpServer {
             List<Map> lookups = LOOKUPS[groups[0]]
             String query = request.params.q?.toLowerCase(Locale.ROOT)
             lookups == null ? notFound(groups[0]) : reply(200, lookups.findAll { lookup ->
-                !query || lookup.values().any { it.toLowerCase(Locale.ROOT).contains(query) }
+                !query || lookup.values().any { it?.toLowerCase(Locale.ROOT)?.contains(query) }
             }.take((request.params.limit ?: '20') as int))
         }
+    }
+
+    private synchronized void asked(String project) {
+        projects << project
+    }
+
+    private synchronized List<Map> projects() {
+        JIRA_PROJECTS + (projects - JIRA_PROJECTS*.key).collect { [key: it, name: "$it project".toString()] }
     }
 
     private static List<Map> versions(String project) {

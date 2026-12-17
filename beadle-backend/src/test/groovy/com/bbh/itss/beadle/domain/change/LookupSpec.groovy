@@ -10,7 +10,7 @@ class LookupSpec extends Specification {
     def "a lookup kind is found by the path of its URL"() {
         expect:
         LookupKind.values()*.path() == ['users', 'business-services', 'assignment-groups', 'releases', 'configuration-items',
-                                        'incidents', 'problems', 'clients']
+                                        'incidents', 'problems', 'clients', 'ai-generated-code']
         LookupKind.values().every { LookupKind.of(it.path()) == it }
         LookupKind.of('assignment-groups') == ASSIGNMENT_GROUPS
         LookupKind.of('configuration-items') == CONFIGURATION_ITEMS

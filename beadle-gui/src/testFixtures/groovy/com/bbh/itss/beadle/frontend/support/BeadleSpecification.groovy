@@ -240,8 +240,10 @@ abstract class BeadleSpecification extends Specification {
         page.locator('nav.tab-bar').getByRole(LINK, new Locator.GetByRoleOptions().setName(label).setExact(true))
     }
 
+    /** The control of a label; behind a help hint it is found by its form field, as the ? of the hint is label text. */
     Locator input(Locator scope, String label) {
         scope.getByLabel(label, new Locator.GetByLabelOptions().setExact(true))
+                .or(formField(scope, label).locator('[beadleInput]'))
     }
 
     Locator formField(Locator scope, String label) {
@@ -338,6 +340,14 @@ abstract class BeadleSpecification extends Specification {
 
     Locator taskRows() {
         page.locator('beadle-change-tasks-form .task-row')
+    }
+
+    Locator summary() {
+        page.locator('beadle-change-summary')
+    }
+
+    Locator term(Locator scope, String label) {
+        scope.locator("dl.rows dt:text-is('${label}') + dd")
     }
 
     Locator found() {

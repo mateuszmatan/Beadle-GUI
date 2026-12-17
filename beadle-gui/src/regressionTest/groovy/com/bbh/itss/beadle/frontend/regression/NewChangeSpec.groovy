@@ -3,6 +3,7 @@ package com.bbh.itss.beadle.frontend.regression
 import com.bbh.itss.beadle.frontend.support.BeadleSpecification
 import com.microsoft.playwright.Locator
 
+import static com.bbh.itss.beadle.frontend.support.ChangeStubs.ACTION_DETAILS
 import static com.bbh.itss.beadle.frontend.support.ChangeStubs.CERT_SECURE_CODING
 import static com.bbh.itss.beadle.frontend.support.ChangeStubs.CERT_TASKS
 import static com.bbh.itss.beadle.frontend.support.ChangeStubs.PLANNING
@@ -19,6 +20,17 @@ class NewChangeSpec extends BeadleSpecification {
 
     static final List<String> STEPS = ['Request data', 'Jira', 'Approval', 'Schedule', 'Planning', 'Privileged access',
                                        'Risk assessment', 'Review', 'Change tasks', 'Secure coding', 'Summary']
+
+    static final List<String> REQUEST_FIELDS = ['Your business service', 'Product', 'Opened by', 'Requested for', 'Requested by',
+                                                'Business service', 'Assignment group', 'Category', 'Assigned to', 'Type',
+                                                'Release', 'Affected CI', 'Problem', 'AI generated code', 'Affected clients',
+                                                'Users affected']
+
+    static final List<String> NOT_REVIEWED = ['Change number', 'Approval', 'State', 'Product', 'Business service of the product',
+                                              'Incident', 'Direct business service', 'Risk']
+
+    static final String DESCRIPTION = 'CERT-120 Expiry alerts for certificates\n\nCERT-121 E-mail the certificate owner\n' +
+            'CERT-122 Teams alert on expiry'
 
     static final String IMPLEMENTATION_DATE = parse(RELEASE_DATE).format(ofPattern('MMddyyyy'))
 
@@ -49,30 +61,28 @@ class NewChangeSpec extends BeadleSpecification {
         choose(step(), 'Product', 'CertScanner')
 
         then:
-        hasValues(step(), ['Change number'   : '', 'Approval': 'Not Approved', 'Opened by': SIGNED_IN_USER, 'State': 'Draft',
-                           'Requested for'   : SIGNED_IN_USER, 'Requested by': SIGNED_IN_USER, 'Assigned to': SIGNED_IN_USER,
-                           'Business service': 'Corporate Technology', 'Assignment group': 'Technology Architecture',
-                           'Release'         : '', 'Affected CI': 'CertScanner', 'Direct business service': 'Certificate Management',
-                           'Risk'            : 'Moderate', 'Affected clients': ''])
-        assertThat(input(step(), 'Change number')).hasAttribute('placeholder', 'Given by ProTech when created')
+        assertThat(step().locator('beadle-label')).hasText(REQUEST_FIELDS as String[])
+        assertThat(step().locator('beadle-hint')).hasText(['1 product in the business service'] as String[])
+        hasValues(step(), ['Opened by'       : SIGNED_IN_USER, 'Requested for': SIGNED_IN_USER, 'Requested by': SIGNED_IN_USER,
+                           'Assigned to'     : SIGNED_IN_USER, 'Business service': 'Corporate Technology',
+                           'Assignment group': 'Technology Architecture', 'Release': '', 'Affected CI': 'CertScanner',
+                           'Affected clients': ''])
         assertThat(input(step(), 'Opened by')).not().isEditable()
-        assertThat(input(step(), 'Direct business service')).not().isEditable()
         assertThat(selected(step(), 'Category')).hasText('Application')
         assertThat(selected(step(), 'Type')).hasText('Standard')
+        assertThat(select(step(), 'AI generated code').locator('option'))
+                .hasText(['', 'No', 'Yes - less than 50%', 'Yes - 50% or more'] as String[])
+        assertThat(selected(step(), 'AI generated code')).hasText('')
         assertThat(step().locator('.defaults-note')).hasCount(0)
+        awaitRequest('GET', '/api/lookups/ai-generated-code').params() == [:]
 
         when:
+        choose(step(), 'AI generated code', 'Yes - less than 50%')
         input(step(), 'Affected CI').fill('Cert')
-
-        then:
-        assertThat(input(step(), 'Direct business service')).hasValue('')
-
-        when:
         lookUp(step(), 'Affected CI', 'cert', 'CertScanner')
         buttonIn(step(), 'Find Affected clients').click()
 
         then:
-        assertThat(input(step(), 'Direct business service')).hasValue('Certificate Management')
         assertThat(dialog().locator('h2')).hasText('Find Affected clients')
         assertThat(found()).hasText(['Alder Ridge Pension Fund', 'Aurora Global Equity Fund', 'Bluewater Insurance Group',
                                      'Kestrel Sovereign Wealth Fund', 'Northwind Family Office'] as String[])
@@ -94,11 +104,9 @@ class NewChangeSpec extends BeadleSpecification {
 
         when:
         input(dialog(), 'Search').press('Enter')
-        lookUp(step(), 'Incident', 'expiry', 'INC0105126')
 
         then:
         assertThat(input(step(), 'Affected clients')).hasValue('Aurora Global Equity Fund, Kestrel Sovereign Wealth Fund')
-        assertThat(input(step(), 'Incident')).hasValue('INC0105126')
 
         when:
         button('Next: Jira', true).click()
@@ -131,12 +139,27 @@ class NewChangeSpec extends BeadleSpecification {
 
         then:
         assertThat(step().locator('.story-group h4')).hasText('CERT-120 Expiry alerts for certificates')
-        assertThat(step().locator('.story-group :nth-child(1 of div)')).hasText('CERT-121 E-mail the certificate owner  · In Review · updated 2026-12-11')
-        assertThat(step().locator('.story-group :nth-child(2 of div)')).hasText('CERT-122 Teams alert on expiry  · In Review · updated 2026-12-08')
+        assertThat(step().locator('.story-group div'))
+                .hasText(["CERT-121 E-mail the certificate owner · In Review · updated ${now().minusDays(5)}",
+                          "CERT-122 Teams alert on expiry · In Review · updated ${now().minusDays(8)}"] as String[])
         awaitRequest('GET', '/api/products/1/jira/stories').params() == [fixVersion: 'CERT 4.2', epics: 'CERT-120']
-        assertThat(input(texts(), 'Short description')).hasValue('CertScanner CERT 4.2: Expiry alerts for certificates')
-        assertThat(input(texts(), 'Description')).hasValue(
-                ~/Stories:\nCERT-121 E-mail the certificate owner\nCERT-122 Teams alert on expiry$/)
+        hasValues(texts(), ['Short description': '[Corporate Technology] CertScanner, Fix Version: CERT 4.2',
+                            'Description'      : DESCRIPTION])
+        assertThat(texts().locator('button')).hasCount(0)
+
+        when:
+        fillIn(texts(), ['Short description': 'CertScanner 4.2 release', 'Description': 'The expiry alerts.'])
+
+        then:
+        assertThat(texts().locator('button.btn-outline-primary'))
+                .hasText(['Regenerate short description', 'Regenerate description'] as String[])
+
+        when:
+        buttonIn(texts(), 'Regenerate description').click()
+
+        then:
+        assertThat(input(texts(), 'Description')).hasValue(DESCRIPTION)
+        assertThat(texts().locator('button')).hasText(['Regenerate short description'] as String[])
 
         when:
         button('Next: Approval', true).click()
@@ -196,20 +219,22 @@ class NewChangeSpec extends BeadleSpecification {
 
         then:
         assertThat(currentStep()).hasText('Privileged access')
+        assertThat(step().locator('.lead')).hasCount(0)
         assertThat(selected(step(), 'How many privileged accounts')).hasText('None')
-        assertThat(step().locator('.accounts')).hasCount(0)
+        assertThat(step().locator('beadle-label')).hasText(['How many privileged accounts'] as String[])
 
         when:
         choose(step(), 'How many privileged accounts', '1')
         button('Next: Risk assessment', true).click()
 
         then:
-        assertThat(step().locator('.accounts beadle-label')).hasText(['Person 1', 'Privileged access 1'] as String[])
+        assertThat(step().locator('.accounts beadle-label'))
+                .hasText(['Person 1', 'Privileged access 1', 'Action details'] as String[])
         hasErrors(step(), ['Person 1': 'Required', 'Privileged access 1': 'Required'])
 
         when:
         lookUp(step(), 'Person 1', 'jane', 'Jane Smith')
-        input(step(), 'Privileged access 1').fill('adm_jsmith')
+        fillIn(step(), ['Privileged access 1': 'adm_jsmith', 'Action details': ACTION_DETAILS])
         button('Next: Risk assessment', true).click()
 
         then:
@@ -229,27 +254,25 @@ class NewChangeSpec extends BeadleSpecification {
 
         then:
         assertThat(currentStep()).hasText('Review')
-        assertThat(input(texts(), 'Short description')).hasValue('CertScanner CERT 4.2: Expiry alerts for certificates')
-        assertThat(input(texts(), 'Description')).hasValue(
-                'Production release of CertScanner (CERTSCANNER), Fix Version CERT 4.2.\n\nEpics:\n'
-                        + 'CERT-120 Expiry alerts for certificates (In Review)\n\nStories:\nCERT-121 E-mail the certificate owner\nCERT-122 Teams alert on expiry')
-        assertThat(step().locator('.lead')).containsText('Two steps follow: adding its change tasks (CTASKs)')
-        assertThat(taskRows()).hasCount(0)
+        assertThat(step().locator('h2')).hasText('Review')
+        assertThat(step().locator('.lead')).hasText('Verify each value, then create a change in ServiceNow. In the next steps, ' +
+                'you will be able to add tasks associated with the change and create a ticket in the CyberTrack system.')
+        assertThat(review('Short description')).hasText('CertScanner 4.2 release')
+        assertThat(review('Description')).hasText(DESCRIPTION)
+        assertThat(step().locator('input, textarea')).hasCount(0)
         assertThat(step().locator('beadle-change-summary h3')).hasText(['Request details', 'Jira', 'Schedule',
                                                                     'Approval and notification', 'Risk assessment',
                                                                     'Privileged access', 'Planning'] as String[])
-        assertThat(review('Change number')).hasText('Given by ProTech when created')
-        assertThat(review('Approval')).hasText('Not Approved')
+        NOT_REVIEWED.each { assertThat(review(it)).hasCount(0) }
         assertThat(review('Opened by')).hasText(SIGNED_IN_USER)
         assertThat(review('Release')).hasText('CERT 4.2')
-        assertThat(review('Incident')).hasText('INC0105126')
+        assertThat(review('AI generated code')).hasText('Yes - less than 50%')
         assertThat(review('Affected clients')).hasText('Aurora Global Equity Fund, Kestrel Sovereign Wealth Fund')
-        assertThat(review('Risk')).hasText('High')
         assertThat(review('Level 2 manager')).hasText('William Hayes')
         assertThat(review('Business impact')).hasText('High')
         assertThat(review('Jane Smith')).hasText('adm_jsmith')
+        assertThat(review('Action details')).hasText(ACTION_DETAILS)
         assertThat(review('Downtime')).hasText(~/, 18:00 to 19:30$/)
-        assertThat(step().locator('.scope')).hasText('1 epic and 2 stories of Fix Version CERT 4.2')
         with(reviewed()) {
             fixVersion == 'CERT 4.2'
             schedule == [installationStart: "${RELEASE_DATE}T18:00:00.000Z".toString(),
@@ -264,13 +287,15 @@ class NewChangeSpec extends BeadleSpecification {
             template.release == 'CERT 4.2'
             template.configurationItem == 'CertScanner'
             template.directBusinessService == 'Certificate Management'
-            template.incident == 'INC0105126'
+            template.incident == null
+            template.aiGeneratedCode == 'Yes - less than 50%'
             template.affectedClients == 'Aurora Global Equity Fund, Kestrel Sovereign Wealth Fund'
             template.risk == null
             template.approvers == [businessApprover: 'Grace Turner', l1Manager: 'Olivia Bennett', l2Manager: 'William Hayes']
             template.downtime
             template.planning.backoutPlan == 'Redeploy CERT 4.1 from Nexus.'
-            template.privilegedAccess == [required: true, users: [[user: 'Jane Smith', account: 'adm_jsmith']]]
+            template.privilegedAccess == [required: true, users: [[user: 'Jane Smith', account: 'adm_jsmith']],
+                                          actionDetails: ACTION_DETAILS]
             template.riskAssessment.businessImpact == 'High'
             template.secureCodingTicket == null
             template.secureCoding == CERT_SECURE_CODING
@@ -278,8 +303,7 @@ class NewChangeSpec extends BeadleSpecification {
         }
 
         when:
-        input(texts(), 'Short description').fill('CertScanner 4.2 release')
-        button('Create change in ProTech', true).click()
+        button('Create change in Service Now', true).click()
 
         then:
         assertThat(currentStep()).hasText('Change tasks')
@@ -314,8 +338,10 @@ class NewChangeSpec extends BeadleSpecification {
             epicKeys == ['CERT-120']
             storyKeys == ['CERT-121', 'CERT-122']
             shortDescription == 'CertScanner 4.2 release'
-            !description.contains('Change tasks')
+            description == NewChangeSpec.DESCRIPTION
             schedule.downtimeEnd == "${RELEASE_DATE}T19:30:00.000Z"
+            template.aiGeneratedCode == 'Yes - less than 50%'
+            template.privilegedAccess.actionDetails == ACTION_DETAILS
             template.secureCodingTicket == null
             template.secureCoding == CERT_SECURE_CODING
         }
@@ -440,8 +466,10 @@ class NewChangeSpec extends BeadleSpecification {
         assertThat(page.locator('beadle-workflow-progress li[aria-current=step]')).containsText('Draft')
         assertThat(term(summary(), 'Change number')).hasText('CHG0031002')
         assertThat(term(summary(), 'Opened by')).hasText(SIGNED_IN_USER)
+        assertThat(term(summary(), 'AI generated code')).hasText('Yes - less than 50%')
         assertThat(term(summary(), 'Risk')).hasText('High')
         assertThat(term(summary(), 'Jane Smith')).hasText('adm_jsmith')
+        assertThat(term(summary(), 'Action details')).hasText(ACTION_DETAILS)
         assertThat(term(summary(), 'Fix Version')).hasText('CERT 4.2')
         assertThat(term(summary(), 'Downtime')).hasText(~/, 18:00 to 19:30$/)
         assertThat(term(summary(), 'Secure coding ticket number')).hasText('SCP-4201')
@@ -458,12 +486,8 @@ class NewChangeSpec extends BeadleSpecification {
     }
 
     Map reviewed() {
-        assertThat(step().locator('.scope')).isVisible()
+        assertThat(summary()).isVisible()
         api.requests('POST', '/api/changes/preview').last().json() as Map
-    }
-
-    Locator summary() {
-        page.locator('beadle-change-summary')
     }
 
     Locator currentStep() {
@@ -480,10 +504,6 @@ class NewChangeSpec extends BeadleSpecification {
 
     Locator review(String label) {
         term(step(), label)
-    }
-
-    Locator term(Locator scope, String label) {
-        scope.locator("dl.rows dt:text-is('${label}') + dd")
     }
 
     static String nextDay() {

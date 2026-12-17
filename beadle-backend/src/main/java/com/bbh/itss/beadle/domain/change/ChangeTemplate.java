@@ -13,7 +13,6 @@ import static com.bbh.itss.beadle.domain.change.ChangeTemplate.Type.STANDARD;
 import static com.bbh.itss.beadle.domain.shared.Text.abbreviateBytes;
 import static java.util.Locale.ROOT;
 import static java.util.Objects.requireNonNullElse;
-import static java.util.stream.Collectors.joining;
 import static org.apache.commons.lang3.BooleanUtils.isTrue;
 import static org.apache.commons.lang3.ObjectUtils.getIfNull;
 import static org.apache.commons.lang3.StringUtils.defaultIfBlank;
@@ -26,9 +25,9 @@ import static org.apache.commons.lang3.StringUtils.upperCase;
 public record ChangeTemplate(String jiraProjectKey, String requestedFor, String requestedBy, String businessService,
                              String assignmentGroup, String category, String assignedTo, Type type, String release,
                              String configurationItem, String incident, String directBusinessService, String problem,
-                             String risk, String affectedClients, String usersAffected,
-                             Approvers approvers, Boolean downtime, BigDecimal downtimeDuration, Timing timing, Planning planning,
-                             PrivilegedAccess privilegedAccess, RiskAssessment riskAssessment,
+                             String risk, String affectedClients, String usersAffected, String aiGeneratedCode,
+                             Approvers approvers, Boolean downtime, BigDecimal downtimeDuration, Timing timing,
+                             Planning planning, PrivilegedAccess privilegedAccess, RiskAssessment riskAssessment,
                              String secureCodingTicket, SecureCoding secureCoding) {
 
     public static final String JIRA_KEY = "^[A-Z][A-Z0-9_]{0,9}$";
@@ -91,6 +90,7 @@ public record ChangeTemplate(String jiraProjectKey, String requestedFor, String 
         problem = trimToNull(problem);
         affectedClients = trimToNull(affectedClients);
         usersAffected = trimToNull(usersAffected);
+        aiGeneratedCode = trimToNull(aiGeneratedCode);
         approvers = getIfNull(approvers, Approvers.NONE);
         downtime = isTrue(downtime);
         downtimeDuration = downtime ? downtimeDuration : null;
@@ -137,6 +137,12 @@ public record ChangeTemplate(String jiraProjectKey, String requestedFor, String 
                 .build();
     }
 
+    /** What ProTech holds now. The downtime duration is Beadle's own: ProTech does not hand it back. */
+    public ChangeTemplate synced(ChangeTemplate remote) {
+        return edited(remote.toBuilder().downtimeDuration(getIfNull(remote.downtimeDuration, downtimeDuration))
+                .build());
+    }
+
     public void validate(ValidationProblems problems) {
         problems.require("jiraProjectKey", jiraProjectKey, REQUIRED)
                 .require("assignmentGroup", assignmentGroup, REQUIRED)
@@ -163,6 +169,7 @@ public record ChangeTemplate(String jiraProjectKey, String requestedFor, String 
                 .fits("problem", problem, NUMBER_MAX)
                 .fits("affectedClients", affectedClients, TEXT_MAX)
                 .fits("usersAffected", usersAffected, TEXT_MAX)
+                .fits("aiGeneratedCode", aiGeneratedCode, NAME_MAX)
                 .fits("secureCodingTicket", secureCodingTicket, NUMBER_MAX);
         approvers.validate(problems.at("approvers"));
         if (timing != null) {
@@ -250,13 +257,18 @@ public record ChangeTemplate(String jiraProjectKey, String requestedFor, String 
         }
     }
 
-    public record PrivilegedAccess(Boolean required, List<PrivilegedUser> users) {
+    public record PrivilegedAccess(Boolean required, List<PrivilegedUser> users, String actionDetails) {
 
         public static final PrivilegedAccess NONE = new PrivilegedAccess(false, List.of());
 
         public PrivilegedAccess {
             required = isTrue(required);
             users = requireNonNullElse(users, List.<PrivilegedUser>of()).stream().toList();
+            actionDetails = required ? trimToNull(actionDetails) : null;
+        }
+
+        public PrivilegedAccess(Boolean required, List<PrivilegedUser> users) {
+            this(required, users, null);
         }
 
         void validate(ValidationProblems problems) {
@@ -269,6 +281,7 @@ public record ChangeTemplate(String jiraProjectKey, String requestedFor, String 
             if (users.size() > MAX_PRIVILEGED_USERS) {
                 problems.add("users", "may list at most " + MAX_PRIVILEGED_USERS + " users");
             }
+            problems.fits("actionDetails", actionDetails, TEXT_MAX);
             for (int index = 0; index < users.size(); index++) {
                 PrivilegedUser user = users.get(index);
                 if (user == null) {
@@ -281,11 +294,6 @@ public record ChangeTemplate(String jiraProjectKey, String requestedFor, String 
                 }
             }
         }
-
-        String text() {
-            return !required ? "Privileged access: not needed." : "Privileged access needed for: "
-                    + users.stream().map(PrivilegedUser::text).collect(joining(", ")) + ".";
-        }
     }
 
     public record PrivilegedUser(String user, String account) {
@@ -293,10 +301,6 @@ public record ChangeTemplate(String jiraProjectKey, String requestedFor, String 
         public PrivilegedUser {
             user = trimToNull(user);
             account = trimToNull(account);
-        }
-
-        String text() {
-            return user + " (" + account + ")";
         }
     }
 

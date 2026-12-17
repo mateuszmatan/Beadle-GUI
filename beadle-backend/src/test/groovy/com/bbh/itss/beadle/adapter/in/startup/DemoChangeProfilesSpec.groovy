@@ -14,6 +14,7 @@ import com.bbh.itss.beadle.domain.shared.InvalidRequestException
 import com.bbh.itss.beadle.domain.shared.ValidationProblems
 import spock.lang.Specification
 
+import static com.bbh.itss.beadle.adapter.in.startup.DemoChangeProfiles.PRIVILEGED_ACTIONS
 import static com.bbh.itss.beadle.adapter.in.startup.DemoChangeProfiles.PRIVILEGED_PRODUCT
 import static com.bbh.itss.beadle.adapter.in.startup.DemoChangeProfiles.PRIVILEGED_USERS
 import static com.bbh.itss.beadle.adapter.in.startup.DemoChangeProfiles.tasksFor
@@ -37,6 +38,7 @@ class DemoChangeProfilesSpec extends Specification {
     ChangeProfilesUseCase profiles = Mock()
     LookupsUseCase lookups = Stub() {
         find('clients', null) >> CLIENTS.collect { new Lookup(it, 'Custody') }
+        find('ai-generated-code', null) >> ['No', 'Yes'].collect { new Lookup(it, null) }
         find('configuration-items', _) >> { String kind, String name -> [new Lookup(name + ' Two', 'Other'),
                                                                          new Lookup(name, 'Fund Accounting')] }
     }
@@ -71,7 +73,8 @@ class DemoChangeProfilesSpec extends Specification {
                     it.directBusinessService() == 'Fund Accounting' &&
                     [it.requestedFor(), it.requestedBy(), it.businessService(), it.assignedTo()] == [null] * 4
         }
-        saved[2L].privilegedAccess() == new PrivilegedAccess(true, PRIVILEGED_USERS)
+        saved[2L].privilegedAccess() == new PrivilegedAccess(true, PRIVILEGED_USERS, PRIVILEGED_ACTIONS)
+        saved.values().every { it.aiGeneratedCode() in ['No', 'Yes'] }
         saved[3L].privilegedAccess().users() == []
         saved[2L].assignmentGroup() == 'Team of Payments Hub Application Support'
         savedTasks[2L].first() == suggestedTasks('Payments Hub', saved[2L].assignmentGroup()).first()

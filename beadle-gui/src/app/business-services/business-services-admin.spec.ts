@@ -55,7 +55,10 @@ describe('BusinessServicesAdmin', () => {
     expect(text(page().querySelector('.business-services .section-help'))).toBe(
       'Business service names must exactly match the names in Active Directory so that users see data in the application within the correct context. Only empty business services can be deleted.',
     );
-    expect(headers()).toEqual(['Business service', 'Products', '']);
+    expect(headers()).toEqual(['Business service', 'Products', 'Actions']);
+    const actions = page().querySelector('[role="columnheader"][col-id="actions"]');
+    expect(text(actions)).toBe('Actions');
+    expect(actions?.hasAttribute('aria-label')).toBe(false);
   });
 
   it('invites to add the first business service', async () => {

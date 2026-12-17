@@ -29,6 +29,7 @@ import { TemplateForm } from './change-template-model';
             [section]="section.key"
             [facts]="facts()"
             [admin]="admin()"
+            [hidden]="hidden()"
           />
         }
       </section>
@@ -68,6 +69,7 @@ export class ChangeTemplateForm {
   readonly form = input.required<TemplateForm>();
   readonly admin = input(false);
   readonly facts = input<readonly Fact[]>([]);
+  readonly hidden = input<readonly string[]>([]);
   readonly schedule = input<ScheduleForm | null>(null);
 
   protected readonly sections = computed(() =>

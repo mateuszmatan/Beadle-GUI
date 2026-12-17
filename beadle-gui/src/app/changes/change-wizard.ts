@@ -10,7 +10,7 @@ import {
   untracked,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
   EMPTY,
@@ -66,7 +66,13 @@ import {
   scheduleForm,
   scheduleValue,
 } from './change-schedule-model';
-import { SectionKey, WIZARD_SECTIONS, changeFacts, sectionControls } from './change-sections';
+import {
+  EXCLUDED_FROM_NEW_CHANGE,
+  SectionKey,
+  WIZARD_SECTIONS,
+  changeFacts,
+  sectionControls,
+} from './change-sections';
 import { ChangeSummary } from './change-summary';
 import { ChangeTasksForm } from './change-tasks-form';
 import {
@@ -114,7 +120,7 @@ const TICKET = STEP_KEYS.indexOf('ticket');
 const CREATED = STEP_KEYS.indexOf('created');
 
 const NEXT_LABELS: Partial<Record<StepKey, string>> = {
-  review: 'Create change in ProTech',
+  review: 'Create change in Service Now',
   tasks: 'Create change tasks in ProTech',
   ticket: 'Create secure coding ticket in CyberTrack',
 };
@@ -182,6 +188,7 @@ export class ChangeWizard implements HasUnsavedChanges, KeepsDraft {
 
   protected readonly section = NEW_CHANGE;
   protected readonly changes = CHANGES;
+  protected readonly hidden = EXCLUDED_FROM_NEW_CHANGE;
   protected readonly laterLabels = LATER_LABELS;
   protected readonly errorText = errorText;
   protected readonly errorMessage = errorMessage;
@@ -329,11 +336,11 @@ export class ChangeWizard implements HasUnsavedChanges, KeepsDraft {
 
   protected readonly shortDescription = new FormControl('', {
     nonNullable: true,
-    validators: [Validators.required, fits(160)],
+    validators: [filled, fits(160)],
   });
   protected readonly description = new FormControl('', {
     nonNullable: true,
-    validators: [Validators.required, fits(4000)],
+    validators: [filled, fits(4000)],
   });
   protected readonly preview = signal<ProductionChange | null>(null);
   protected readonly previewing = signal(false);
@@ -525,7 +532,7 @@ export class ChangeWizard implements HasUnsavedChanges, KeepsDraft {
       case 'request':
         return this.productProblem() ?? this.sectionProblem(key);
       case 'jira':
-        return this.scopeProblem();
+        return this.scopeProblem() ?? this.editedTextProblem();
       case 'schedule':
         return this.schedule()!.invalid ? ATTENTION : null;
       case 'review':
@@ -533,7 +540,7 @@ export class ChangeWizard implements HasUnsavedChanges, KeepsDraft {
           return 'Wait until the change is previewed';
         }
         return !this.preview() || this.shortDescription.invalid || this.description.invalid
-          ? 'Check the short description and the description'
+          ? 'Go back to Jira and correct the short description and the description'
           : null;
       case 'tasks':
         if (!this.tasks()!.length) {
@@ -734,6 +741,10 @@ export class ChangeWizard implements HasUnsavedChanges, KeepsDraft {
     } else if (key !== 'review' && key !== 'created' && this.details()) {
       sectionControls(this.details()!, key).forEach((control) => control.markAllAsTouched());
     }
+    if (key === 'jira') {
+      this.shortDescription.markAsTouched();
+      this.description.markAsTouched();
+    }
   }
 
   private scopeProblem(): string | null {
@@ -750,6 +761,14 @@ export class ChangeWizard implements HasUnsavedChanges, KeepsDraft {
       return 'The epics and stories of this Fix Version could not be loaded';
     }
     return this.epicKeys().length ? null : 'Choose at least one epic';
+  }
+
+  /** Why the step cannot be left with a text the user edited, while the Jira step shows the texts. */
+  private editedTextProblem(): string | null {
+    return this.preview() &&
+      [this.shortDescription, this.description].some((edited) => edited.dirty && edited.invalid)
+      ? 'Correct the short description and the description: neither may be empty or too long'
+      : null;
   }
 
   private forgetIssues(): void {
@@ -935,14 +954,24 @@ export class ChangeWizard implements HasUnsavedChanges, KeepsDraft {
   }
 
   private showTexts(draft: ProductionChange): void {
-    this.fillText(this.shortDescription, draft.shortDescription);
-    this.fillText(this.description, draft.description);
+    const before = this.preview();
+    this.fillText(this.shortDescription, before?.shortDescription, draft.shortDescription);
+    this.fillText(this.description, before?.description, draft.description);
     this.preview.set(draft);
   }
 
-  private fillText(control: FormControl<string>, generated: string): void {
-    if (control.pristine) {
+  /**
+   * Writes a generated text, unless the user wrote their own: one typed back to the text
+   * generated before is not theirs.
+   */
+  private fillText(
+    control: FormControl<string>,
+    before: string | undefined,
+    generated: string,
+  ): void {
+    if (control.pristine || control.value === before) {
       control.setValue(generated);
+      control.markAsPristine();
     }
   }
 

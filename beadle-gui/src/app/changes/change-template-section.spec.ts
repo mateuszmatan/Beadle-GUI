@@ -1,12 +1,26 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
 import { HTTP_URL_ERROR } from '../shared/form-controls';
-import { changeOptions, changeTemplate } from '../testing/change-fixtures';
-import { buttonOf, choose, fieldOf, inputOf, optionsOf, selectOf, text } from '../testing/dom';
-import { SectionKey } from './change-sections';
+import { aiGeneratedCodes, changeOptions, changeTemplate } from '../testing/change-fixtures';
+import {
+  buttonOf,
+  choose,
+  enter,
+  errorOf,
+  fieldOf,
+  inputOf,
+  optionsOf,
+  selectOf,
+  text,
+} from '../testing/dom';
+import { EXCLUDED_FROM_NEW_CHANGE, SectionKey, changeFacts } from './change-sections';
 import { ChangeTemplateSection } from './change-template-section';
-import { TemplateForm, templateForm } from './change-template-model';
+import { TemplateForm, templateForm, toTemplate } from './change-template-model';
+
+const AI_GENERATED_CODE = '/api/lookups/ai-generated-code';
 
 describe('ChangeTemplateSection', () => {
   let fixture: ComponentFixture<ChangeTemplateSection>;
@@ -34,6 +48,7 @@ describe('ChangeTemplateSection', () => {
     fixture.detectChanges();
   }
 
+  /** Shows the section; the request details also ask for the choices of AI generated code. */
   async function render(section: SectionKey, template = changeTemplate(), more = {}) {
     form = templateForm(template);
     fixture = TestBed.createComponent(ChangeTemplateSection);
@@ -43,6 +58,9 @@ describe('ChangeTemplateSection', () => {
     fixture.detectChanges();
     await settle();
     http.expectOne('/api/changes/options').flush(changeOptions());
+    if (section === 'request') {
+      http.expectOne(AI_GENERATED_CODE).flush(aiGeneratedCodes());
+    }
     await settle();
     await settle();
   }
@@ -60,10 +78,7 @@ describe('ChangeTemplateSection', () => {
       'request',
       changeTemplate({ requestedFor: 'Grace Turner', directBusinessService: 'Certificates' }),
       {
-        facts: [
-          { label: 'Change number', value: null, placeholder: 'Given by ProTech when created' },
-          { label: 'Approval', value: 'Not Approved' },
-        ],
+        facts: changeFacts({ number: null, state: 'DRAFT', openedBy: null }).slice(0, 2),
       },
     );
 
@@ -82,11 +97,12 @@ describe('ChangeTemplateSection', () => {
       'Incident',
       'Direct business service',
       'Problem',
+      'AI generated code',
       'Risk',
       'Affected clients',
       'Users affected',
     ]);
-    expect(inputOf(page(), 'Change number').placeholder).toBe('Given by ProTech when created');
+    expect(inputOf(page(), 'Change number').value).toBe('');
     expect(inputOf(page(), 'Approval').readOnly).toBe(true);
     expect(inputOf(page(), 'Approval').value).toBe('Not Approved');
     expect(inputOf(page(), 'Requested for').value).toBe('Grace Turner');
@@ -111,7 +127,11 @@ describe('ChangeTemplateSection', () => {
       'Find Problem',
       'Find Affected clients',
     ]);
-    expect(text(fieldOf(page(), 'Requested for')?.querySelector('beadle-hint'))).toBe('');
+    expect(
+      ['Requested for', 'Release', 'Affected CI'].map((label) =>
+        text(fieldOf(page(), label)?.querySelector('beadle-hint')),
+      ),
+    ).toEqual(['', '', '']);
 
     expect(await chooseOption('Type', 'Business Critical')).toEqual([
       'Standard',
@@ -124,9 +144,138 @@ describe('ChangeTemplateSection', () => {
     expect(form.controls.category.value).toBe('Database');
   });
 
+  it('leaves out the facts and fields the page hides, and still keeps and fills their values', async () => {
+    const template = changeTemplate({ incident: 'INC0012345', risk: 'Moderate' });
+    await render('request', template, {
+      facts: changeFacts({ number: null, state: 'DRAFT', openedBy: 'Grace Turner' }),
+      hidden: EXCLUDED_FROM_NEW_CHANGE,
+    });
+
+    expect(labels()).toEqual([
+      'Opened by',
+      'Requested for',
+      'Requested by',
+      'Business service',
+      'Assignment group',
+      'Category',
+      'Assigned to',
+      'Type',
+      'Release',
+      'Affected CI',
+      'Problem',
+      'AI generated code',
+      'Affected clients',
+      'Users affected',
+    ]);
+    expect(inputOf(page(), 'Opened by').value).toBe('Grace Turner');
+
+    vi.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue({
+      closed: of({ value: 'Payments Hub', detail: 'Payments' }),
+    } as unknown as DialogRef<unknown>);
+    buttonOf(page(), 'Find Affected CI').click();
+    await settle();
+    expect(inputOf(page(), 'Affected CI').value).toBe('Payments Hub');
+    expect(toTemplate(form)).toMatchObject({
+      configurationItem: 'Payments Hub',
+      directBusinessService: 'Payments',
+      incident: 'INC0012345',
+    });
+
+    fixture.componentRef.setInput('hidden', ['incident']);
+    await settle();
+    expect(labels().slice(0, 4)).toEqual(['Change number', 'Approval', 'Opened by', 'State']);
+    expect(labels()).not.toContain('Incident');
+    expect(inputOf(page(), 'Direct business service').value).toBe('Payments');
+    expect(fieldOf(page(), 'Risk')).not.toBeNull();
+  });
+
+  it('offers the choices ProTech lists for AI generated code, and none', async () => {
+    form = templateForm(changeTemplate({ aiGeneratedCode: 'No' }));
+    fixture = TestBed.createComponent(ChangeTemplateSection);
+    fixture.componentRef.setInput('form', form);
+    fixture.componentRef.setInput('section', 'request');
+    fixture.detectChanges();
+    await settle();
+    http.expectOne('/api/changes/options').flush(changeOptions());
+    const choices = http.expectOne(AI_GENERATED_CODE);
+    expect(choices.request.params.keys()).toEqual([]);
+    expect(selected('AI generated code')).toBe('No');
+    choices.flush(aiGeneratedCodes());
+    await settle();
+
+    expect(selected('AI generated code')).toBe('No');
+    expect(fieldOf(page(), 'AI generated code')?.querySelector('.required-marker')).toBeNull();
+    expect(await chooseOption('AI generated code', 'Yes - 50% or more')).toEqual([
+      '',
+      'No',
+      'Yes - less than 50%',
+      'Yes - 50% or more',
+    ]);
+    expect(toTemplate(form).aiGeneratedCode).toBe('Yes - 50% or more');
+    await chooseOption('AI generated code', '');
+    expect(toTemplate(form).aiGeneratedCode).toBeNull();
+  });
+
+  it('still shows and keeps a stored AI generated code that ProTech no longer lists', async () => {
+    await render('request', changeTemplate({ aiGeneratedCode: 'Yes - most of it' }));
+
+    expect(selected('AI generated code')).toBe('Yes - most of it');
+    expect(toTemplate(form).aiGeneratedCode).toBe('Yes - most of it');
+    expect(await chooseOption('AI generated code', 'No')).toEqual([
+      '',
+      'No',
+      'Yes - less than 50%',
+      'Yes - 50% or more',
+      'Yes - most of it',
+    ]);
+    await chooseOption('AI generated code', 'Yes - most of it');
+    expect(form.controls.aiGeneratedCode.value).toBe('Yes - most of it');
+  });
+
+  it('says why the choices of AI generated code could not be loaded and loads them again', async () => {
+    form = templateForm(changeTemplate({ aiGeneratedCode: 'No' }));
+    fixture = TestBed.createComponent(ChangeTemplateSection);
+    fixture.componentRef.setInput('form', form);
+    fixture.componentRef.setInput('section', 'request');
+    fixture.detectChanges();
+    await settle();
+    http.expectOne('/api/changes/options').flush(changeOptions());
+    http
+      .expectOne(AI_GENERATED_CODE)
+      .flush({ detail: 'ProTech cannot be reached' }, { status: 502, statusText: 'Bad Gateway' });
+    await settle();
+
+    expect([...page().querySelectorAll('.choice-error')].map(text)).toEqual([
+      'The choices of AI generated code could not be loaded: ProTech cannot be reached',
+    ]);
+    expect(optionsOf(selectOf(page(), 'AI generated code'))).toEqual(['', 'No']);
+    expect(selected('AI generated code')).toBe('No');
+
+    buttonOf(page(), 'Try again').click();
+    await settle();
+    http.expectOne(AI_GENERATED_CODE).flush(aiGeneratedCodes());
+    await settle();
+    expect(page().querySelector('.lists-error')).toBeNull();
+    expect(optionsOf(selectOf(page(), 'AI generated code'))).toHaveLength(4);
+    expect(form.controls.aiGeneratedCode.value).toBe('No');
+  });
+
   it('tells the admin who fills the empty request fields', async () => {
     await render('request', changeTemplate(), { admin: true });
 
+    expect(labels()).toEqual([
+      'Requested for',
+      'Requested by',
+      'Business service',
+      'Assignment group',
+      'Category',
+      'Assigned to',
+      'Type',
+      'Affected CI',
+      'AI generated code',
+      'Affected clients',
+      'Users affected',
+    ]);
     expect(text(fieldOf(page(), 'Requested for')?.querySelector('beadle-hint'))).toBe(
       'If left empty: the user who opens the change',
     );
@@ -135,6 +284,9 @@ describe('ChangeTemplateSection', () => {
     );
     expect(text(fieldOf(page(), 'Business service')?.querySelector('beadle-hint'))).toBe(
       'If left empty: the business service of the product',
+    );
+    expect(text(fieldOf(page(), 'Affected CI')?.querySelector('beadle-hint'))).toBe(
+      'The system the change touches, as ProTech names it',
     );
     expect(page().querySelectorAll('.read-only input[readonly]')).toHaveLength(0);
   });
@@ -165,6 +317,7 @@ describe('ChangeTemplateSection', () => {
 
     fixture.componentRef.setInput('section', 'request');
     await settle();
+    http.expectOne(AI_GENERATED_CODE).flush(aiGeneratedCodes());
     expect(inputOf(page(), 'Risk').value).toBe('High');
     form.controls.riskAssessment.patchValue({
       bbhUsers: 'Less than 5',
@@ -175,7 +328,7 @@ describe('ChangeTemplateSection', () => {
     expect(inputOf(page(), 'Risk').value).toBe('Low');
   });
 
-  it('asks for the person and the account of as many privileged accounts as chosen', async () => {
+  it('asks for the person and the account of as many privileged accounts as chosen, and for what they do', async () => {
     await render('privileged');
 
     expect(labels()).toEqual(['How many privileged accounts']);
@@ -194,20 +347,43 @@ describe('ChangeTemplateSection', () => {
       'Privileged access 1',
       'Person 2',
       'Privileged access 2',
+      'Action details',
     ]);
     const accounts = page().querySelector('.accounts')!;
     expect(
-      [...accounts.querySelectorAll('beadle-form-field')].every((field) =>
+      [...accounts.querySelectorAll('beadle-form-field')].map((field) =>
         field.classList.contains('span-6'),
       ),
-    ).toBe(true);
+    ).toEqual([true, true, true, true, false]);
     expect(accounts.querySelector('button.lookup')?.getAttribute('aria-label')).toBe(
       'Find Person 1',
     );
+    const details = fieldOf(page(), 'Action details')!;
+    expect(details.classList).toContain('span-12');
+    expect(details.querySelector('textarea')).not.toBeNull();
+    expect(details.querySelector('.required-marker')).toBeNull();
+    enter(page(), 'Action details', ' Restart the scanner. ');
+    enter(page(), 'Person 1', 'Jane Smith');
+    enter(page(), 'Privileged access 1', 'adm_jsmith');
+    await chooseOption('How many privileged accounts', '1');
+    expect(toTemplate(form).privilegedAccess).toEqual({
+      required: true,
+      users: [{ user: 'Jane Smith', account: 'adm_jsmith' }],
+      actionDetails: 'Restart the scanner.',
+    });
 
     await chooseOption('How many privileged accounts', 'None');
     expect(page().querySelector('.accounts')).toBeNull();
+    expect(fieldOf(page(), 'Action details')).toBeNull();
     expect(form.controls.privilegedAccess.controls.users.length).toBe(0);
+    expect(toTemplate(form).privilegedAccess.actionDetails).toBeNull();
+
+    await chooseOption('How many privileged accounts', '7');
+    expect(inputOf(page(), 'Action details').value).toBe(' Restart the scanner. ');
+    enter(page(), 'Action details', 'é'.repeat(1001));
+    inputOf(page(), 'Action details').dispatchEvent(new Event('blur'));
+    await settle();
+    expect(errorOf(page(), 'Action details')).toContain('Too long: at most 2000 characters');
   });
 
   it('stacks the approvers, the Jira project and the secure coding ticket', async () => {
@@ -222,9 +398,15 @@ describe('ChangeTemplateSection', () => {
 
     fixture.componentRef.setInput('section', 'jira');
     await settle();
-    http.expectOne('/api/products/jira/projects').flush([{ key: 'CERT' }]);
+    http.expectOne('/api/products/jira/projects').flush([
+      { key: 'CERT', name: 'CertScanner' },
+      { key: 'PAY', name: null },
+    ]);
     await settle();
-    expect(text(selectOf(page(), 'Jira project').selectedOptions[0])).toBe('CERT');
+    expect(optionsOf(selectOf(page(), 'Jira project'))).toEqual(['CERT - CertScanner', 'PAY']);
+    expect(text(selectOf(page(), 'Jira project').selectedOptions[0])).toBe('CERT - CertScanner');
+    choose(selectOf(page(), 'Jira project'), 'PAY');
+    expect(form.controls.jiraProjectKey.value).toBe('PAY');
 
     fixture.componentRef.setInput('section', 'secure');
     await settle();

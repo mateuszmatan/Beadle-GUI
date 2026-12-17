@@ -34,14 +34,17 @@ describe('change template model', () => {
       incident: 'INC0012345',
       directBusinessService: 'Certificate Management',
       usersAffected: 'Operations',
+      aiGeneratedCode: 'Yes - less than 50%',
       privilegedAccess: {
         required: true,
         users: [{ user: 'Jane Smith', account: 'adm_jsmith' }],
+        actionDetails: 'Restart the scanner.',
       },
       secureCodingTicket: 'SEC-12',
     });
 
     expect(toTemplate(templateForm(template))).toEqual(template);
+    expect(toTemplate(templateForm(changeTemplate()))).toEqual(changeTemplate());
   });
 
   it('trims the texts, sends blank optional ones as null and upper-cases the Jira project', () => {
@@ -52,6 +55,7 @@ describe('change template model', () => {
       assignmentGroup: ' Technology Architecture ',
       release: '  ',
       affectedClients: ' Funds ',
+      aiGeneratedCode: '',
       secureCodingTicket: ' ',
       approvers: { l1Manager: ' ', businessApprover: ' Ann Lee ' },
       planning: { backoutPlan: ' Redeploy. ' },
@@ -66,6 +70,7 @@ describe('change template model', () => {
       assignmentGroup: 'Technology Architecture',
       release: null,
       affectedClients: 'Funds',
+      aiGeneratedCode: null,
       secureCodingTicket: null,
       risk: null,
       approvers: { l1Manager: null, l2Manager: 'James Carter', businessApprover: 'Ann Lee' },
@@ -84,6 +89,7 @@ describe('change template model', () => {
         c.assignmentGroup,
         c.category,
         c.incident,
+        c.aiGeneratedCode,
         c.timing.controls.installationStart,
         c.timing.controls.installationHours,
         c.timing.controls.validationHours,
@@ -99,6 +105,7 @@ describe('change template model', () => {
       assignmentGroup: '  ',
       category: '',
       incident: 'I'.repeat(41),
+      aiGeneratedCode: 'A'.repeat(101),
       timing: { installationStart: '25:00', installationHours: 0, validationHours: 73 },
       planning: { firstUsePlan: '' },
       secureCodingTicket: 'S'.repeat(41),
@@ -108,6 +115,7 @@ describe('change template model', () => {
       'bytes',
       'required',
       'required',
+      'bytes',
       'bytes',
       'pattern',
       'min',
@@ -122,6 +130,7 @@ describe('change template model', () => {
       assignmentGroup: 'Ops',
       category: 'Network',
       incident: '',
+      aiGeneratedCode: 'A'.repeat(100),
       timing: { installationStart: '23:59', installationHours: 72, validationHours: 0 },
       planning: { firstUsePlan: 'Confirmed.' },
       secureCodingTicket: '',
@@ -180,6 +189,7 @@ describe('change template model', () => {
         { user: 'Jane Smith', account: 'adm_jsmith' },
         { user: 'Tom Brown', account: 'adm_tbrown' },
       ],
+      actionDetails: null,
     });
 
     access.count.setValue(MAX_PRIVILEGED_USERS + 2);
@@ -189,7 +199,47 @@ describe('change template model', () => {
 
     access.count.setValue(0);
     expect(form.valid).toBe(true);
-    expect(toTemplate(form).privilegedAccess).toEqual({ required: false, users: [] });
+    expect(toTemplate(form).privilegedAccess).toEqual({
+      required: false,
+      users: [],
+      actionDetails: null,
+    });
+  });
+
+  it('sends the action details trimmed while an account is listed, and keeps them for when one is again', () => {
+    const users = [{ user: 'Jane Smith', account: 'adm_jsmith' }];
+    const form = templateForm(
+      changeTemplate({ privilegedAccess: { required: true, users, actionDetails: 'Restart it.' } }),
+    );
+    const access = form.controls.privilegedAccess.controls;
+    const sent = () => toTemplate(form).privilegedAccess.actionDetails;
+
+    expect(sent()).toBe('Restart it.');
+    access.actionDetails.setValue('  Restart the scanner.\nCheck its log.  ');
+    expect(sent()).toBe('Restart the scanner.\nCheck its log.');
+    access.actionDetails.setValue('   ');
+    expect([form.valid, sent()]).toEqual([true, null]);
+
+    access.actionDetails.setValue('é'.repeat(1001));
+    expect(access.actionDetails.errors).toEqual({ bytes: { max: 2000 } });
+    expect(form.valid).toBe(false);
+    access.count.setValue(0);
+    expect([form.valid, sent()]).toEqual([true, null]);
+    expect(access.actionDetails.value).toBe('é'.repeat(1001));
+
+    access.count.setValue(1);
+    access.users.setValue(users);
+    expect(access.actionDetails.hasError('bytes')).toBe(true);
+    access.actionDetails.setValue('é'.repeat(1000));
+    expect([form.valid, sent()]).toEqual([true, 'é'.repeat(1000)]);
+  });
+
+  it('does not check the action details of a template without privileged accounts', () => {
+    const access = templateForm(changeTemplate()).controls.privilegedAccess.controls;
+
+    expect([access.actionDetails.value, access.actionDetails.disabled]).toEqual(['', true]);
+    access.count.setValue(3);
+    expect(access.actionDetails.enabled).toBe(true);
   });
 
   it('counts the stored privileged accounts only while privileged access is required', () => {

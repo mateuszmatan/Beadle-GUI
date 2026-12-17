@@ -20,6 +20,8 @@ describe('change problems', () => {
     expect(requestLabel('schedule.downtimeEnd')).toBe('Downtime end');
     expect(requestLabel('template.approvers.l2Manager')).toBe('Level 2 manager');
     expect(requestLabel('template.secureCodingTicket')).toBe('Secure coding ticket number');
+    expect(requestLabel('template.aiGeneratedCode')).toBe('AI generated code');
+    expect(requestLabel('template.privilegedAccess.actionDetails')).toBe('Action details');
     expect(requestLabel('template.approvers')).toBe('Approvers');
     expect(requestLabel('template.riskAssessment')).toBe('Risk assessment');
     expect(requestLabel('tasks')).toBe('Change tasks');
@@ -42,6 +44,12 @@ describe('change problems', () => {
     expect(problemText({ field: 'tasks', message: 'must not be empty' })).toBe(
       'Change tasks: must not be empty',
     );
+    expect(
+      problemText({
+        field: 'template.privilegedAccess.actionDetails',
+        message: 'is too long: it may take at most 2000 bytes',
+      }),
+    ).toBe('Action details: is too long: it may take at most 2000 bytes');
     expect(problemText({ field: 'odd', message: 'is odd' })).toBe('is odd');
   });
 

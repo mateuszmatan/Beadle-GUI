@@ -3,6 +3,7 @@ import { ChangePlanning, ChangeType, ProductionChange, RiskQuestion } from './ch
 import { momentText, windowText } from './change-model';
 import { ChangeOptionLists } from './change-options';
 import {
+  EXCLUDED_FROM_NEW_CHANGE,
   Fact,
   RISK_FIELDS,
   SECTIONS,
@@ -13,6 +14,8 @@ import {
 import { TIME_ZONE_NOTE } from '../shared/formatting';
 
 interface Row {
+  /** What a layout leaves the row out by. */
+  key?: string;
   term: string;
   value: string | null;
   mono?: boolean;
@@ -36,13 +39,15 @@ const PLANS: (keyof ChangePlanning)[] = [
 
 const RISKS = RISK_FIELDS.map((field) => field.key as RiskQuestion);
 
-const factRow = ({ label, value, placeholder, mono }: Fact): Row => ({
+const factRow = ({ key, label, value, mono }: Fact): Row => ({
+  key,
   term: label,
-  value: value ?? placeholder ?? null,
+  value,
   mono: mono && value !== null,
 });
 
 const row = (path: string, value: string | null, mono = false): Row => ({
+  key: path,
   term: templateLabel(path) ?? path,
   value,
   mono,
@@ -56,14 +61,26 @@ function downtimeText(change: ProductionChange): string {
   return downtimeStart && downtimeEnd ? windowText(downtimeStart, downtimeEnd) : 'Yes';
 }
 
-export type SummaryLayout = 'all' | 'key' | 'details';
+export type SummaryLayout = 'review' | 'key' | 'details';
 
 type BlockKey = Exclude<SectionKey, 'planning'>;
 
-const LAYOUTS: Record<SummaryLayout, BlockKey[][]> = {
-  all: [['request'], ['jira', 'schedule', 'approvals'], ['risk', 'privileged']],
-  key: [['schedule'], ['jira']],
-  details: [['request'], ['risk', 'privileged', 'secure']],
+interface Layout {
+  columns: BlockKey[][];
+  /** The keys of the rows the layout leaves out. */
+  without?: readonly string[];
+  /** Whether the layout leaves the notes under its blocks out as well. */
+  plain?: boolean;
+}
+
+const LAYOUTS: Record<SummaryLayout, Layout> = {
+  review: {
+    columns: [['request'], ['jira', 'schedule', 'approvals'], ['risk', 'privileged']],
+    without: [...EXCLUDED_FROM_NEW_CHANGE, 'product', 'productBusinessService'],
+    plain: true,
+  },
+  key: { columns: [['schedule'], ['jira']] },
+  details: { columns: [['request'], ['risk', 'privileged', 'secure']] },
 };
 
 const KEY_TITLES: Partial<Record<BlockKey, string>> = {
@@ -76,7 +93,7 @@ const keys = (list: readonly string[]) => (list.length ? list.join(' ') : 'None'
 export function summaryColumns(
   change: ProductionChange,
   typeLabel: (type: ChangeType) => string,
-  layout: SummaryLayout = 'all',
+  layout: SummaryLayout,
 ): Block[][] {
   const t = change.template;
   const s = change.schedule;
@@ -97,6 +114,7 @@ export function summaryColumns(
         row('incident', t.incident, true),
         row('directBusinessService', t.directBusinessService),
         row('problem', t.problem, true),
+        row('aiGeneratedCode', t.aiGeneratedCode),
         row('risk', t.risk),
         row('affectedClients', t.affectedClients),
         row('usersAffected', t.usersAffected),
@@ -104,8 +122,12 @@ export function summaryColumns(
     },
     jira: {
       rows: [
-        { term: 'Product', value: `${change.productName} (${change.productCode})` },
-        { term: 'Business service of the product', value: change.businessServiceName },
+        { key: 'product', term: 'Product', value: change.productName },
+        {
+          key: 'productBusinessService',
+          term: 'Business service of the product',
+          value: change.businessServiceName,
+        },
         { term: 'Fix Version', value: change.fixVersion, mono: true },
         row('jiraProjectKey', t.jiraProjectKey, true),
         { term: 'Epics', value: keys(change.epicKeys), mono: true },
@@ -135,7 +157,10 @@ export function summaryColumns(
     },
     privileged: {
       rows: access.required
-        ? access.users.map((user) => ({ term: user.user, value: user.account, mono: true }))
+        ? [
+            ...access.users.map((user) => ({ term: user.user, value: user.account, mono: true })),
+            row('privilegedAccess.actionDetails', access.actionDetails),
+          ]
         : [{ term: 'Needed', value: 'No' }],
     },
     secure: {
@@ -151,8 +176,13 @@ export function summaryColumns(
   };
   const title = (key: BlockKey) =>
     (layout === 'key' && KEY_TITLES[key]) || SECTIONS.find((section) => section.key === key)!.title;
-  return LAYOUTS[layout].map((column) =>
-    column.map((key) => ({ title: title(key), ...blocks[key] })),
+  const { columns, without = [], plain } = LAYOUTS[layout];
+  return columns.map((column) =>
+    column.map((key) => ({
+      title: title(key),
+      rows: blocks[key].rows.filter((shown) => !shown.key || !without.includes(shown.key)),
+      note: plain ? undefined : blocks[key].note,
+    })),
   );
 }
 
@@ -255,7 +285,7 @@ export function summaryColumns(
 })
 export class ChangeSummary {
   readonly change = input.required<ProductionChange>();
-  readonly layout = input<SummaryLayout>('all');
+  readonly layout = input.required<SummaryLayout>();
 
   private readonly lists = inject(ChangeOptionLists);
 

@@ -7,8 +7,10 @@ import {
   flag,
   integer,
   decimalHours,
+  optional,
   removeItem,
   sent,
+  setEnabled,
   text,
   url,
 } from '../shared/form-controls';
@@ -71,6 +73,7 @@ export function templateForm(template: ChangeTemplate) {
     problem: text(template.problem, fits(40)),
     affectedClients: text(template.affectedClients, fits(2000)),
     usersAffected: text(template.usersAffected, fits(2000)),
+    aiGeneratedCode: text(template.aiGeneratedCode, fits(100)),
     approvers: new FormGroup({
       businessApprover: text(approvers.businessApprover, fits(200)),
       l1Manager: text(approvers.l1Manager, fits(200)),
@@ -93,6 +96,7 @@ export function templateForm(template: ChangeTemplate) {
     privilegedAccess: new FormGroup({
       count: new FormControl(users.length, { nonNullable: true }),
       users: new FormArray(users.map(privilegedUserForm)),
+      actionDetails: text(privilegedAccess.actionDetails, fits(2000)),
     }),
     riskAssessment: new FormGroup({
       bbhWorkgroups: answer(risk.bbhWorkgroups),
@@ -114,7 +118,13 @@ export function templateForm(template: ChangeTemplate) {
     }),
   });
   const access = form.controls.privilegedAccess.controls;
-  access.count.valueChanges.subscribe((count) => resizeUsers(access.users, count));
+  /** Without an account the action details are neither shown nor sent, so they are kept but not checked. */
+  const checkAction = () => setEnabled(access.actionDetails, access.users.length > 0);
+  checkAction();
+  access.count.valueChanges.subscribe((count) => {
+    resizeUsers(access.users, count);
+    checkAction();
+  });
   const { configurationItem, directBusinessService } = form.controls;
   configurationItem.valueChanges
     .pipe(startWith(configurationItem.value), distinctUntilChanged(), skip(1))
@@ -157,7 +167,11 @@ export function toTemplate(form: TemplateForm): ChangeTemplate {
       validationHours: timing.validationHours ?? 0,
     },
     planning: sent(planning),
-    privilegedAccess: { required: users.length > 0, users },
+    privilegedAccess: {
+      required: users.length > 0,
+      users,
+      actionDetails: users.length ? optional(privilegedAccess.actionDetails) : null,
+    },
     riskAssessment,
     secureCoding: sent(secureCoding),
   };

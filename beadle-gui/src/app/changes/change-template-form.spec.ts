@@ -1,10 +1,16 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { changeOptions, changeSchedule, changeTemplate } from '../testing/change-fixtures';
+import {
+  aiGeneratedCodes,
+  changeOptions,
+  changeSchedule,
+  changeTemplate,
+} from '../testing/change-fixtures';
 import { fieldOf, inputOf, selectOf, text } from '../testing/dom';
 import { JIRA_KEY_ERROR } from './change-template-model';
 import { scheduleForm } from './change-schedule-model';
+import { changeFacts } from './change-sections';
 import { ChangeTemplateForm } from './change-template-form';
 import { TemplateForm, templateForm } from './change-template-model';
 
@@ -49,8 +55,9 @@ describe('ChangeTemplateForm', () => {
     fixture.detectChanges();
     await settle();
     http.expectOne('/api/changes/options').flush(changeOptions());
+    http.expectOne('/api/lookups/ai-generated-code').flush(aiGeneratedCodes());
     if (resolved['admin'] === true) {
-      http.expectOne('/api/products/jira/projects').flush([{ key: 'CERT' }]);
+      http.expectOne('/api/products/jira/projects').flush([{ key: 'CERT', name: 'CertScanner' }]);
     }
     await settle();
     await settle();
@@ -69,21 +76,29 @@ describe('ChangeTemplateForm', () => {
       'Risk assessment',
       'Secure coding',
     ]);
-    expect(text(selectOf(page(), 'Jira project').selectedOptions[0])).toBe('CERT');
+    expect(text(selectOf(page(), 'Jira project').selectedOptions[0])).toBe('CERT - CertScanner');
+    expect(form.controls.jiraProjectKey.value).toBe('CERT');
     expect(inputOf(page(), 'Installation start time').value).toBe('18:00');
     expect(fieldOf(page(), 'Change number')).toBeNull();
     expect(fieldOf(page(), 'Installation duration (hours)')).not.toBeNull();
+    expect(fieldOf(page(), 'AI generated code')).not.toBeNull();
+    expect(leadOf('Privileged access')).toBe('');
+    expect(leadOf('Secure coding')).toContain('What a new secure coding ticket in CyberTrack');
   });
 
   it('shows the edit page the facts of the change and its schedule instead of the defaults', async () => {
     await render((template) => ({
-      facts: [{ label: 'Change number', value: 'CHG0012345' }],
+      facts: changeFacts({ number: 'CHG0012345', state: 'DRAFT', openedBy: null }),
+      hidden: ['incident'],
       schedule: scheduleForm(template.controls.downtime, changeSchedule()),
     }));
 
     expect(titles()).not.toContain('Jira');
     expect(titles()).toHaveLength(7);
     expect(inputOf(page(), 'Change number').value).toBe('CHG0012345');
+    expect(fieldOf(page(), 'Incident')).toBeNull();
+    expect(fieldOf(page(), 'Problem')).not.toBeNull();
+    expect(leadOf('Privileged access')).toBe('');
     expect(fieldOf(page(), 'Jira project')).toBeNull();
     expect(inputOf(page(), 'Installation start').type).toBe('datetime-local');
     expect(fieldOf(page(), 'Post-install validation start')).not.toBeNull();

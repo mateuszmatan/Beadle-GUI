@@ -198,12 +198,12 @@ describe('ChangesList', () => {
     http.expectOne('/api/changes?businessServiceId=5').flush([]);
     await settle();
 
-    expect(text(page().querySelector('.empty-state h3'))).toBe(
-      'No changes for Fund Services yet',
+    expect(text(page().querySelector('.empty-state'))).toBe('No changes for Fund Services yet');
+    const create = [...page().querySelectorAll('a, button')].filter(
+      (control) => text(control) === 'Create change',
     );
-    expect(page().querySelector('.empty-state a')?.getAttribute('href')).toBe('/new-change');
-    expect(text(page().querySelector('.empty-state a'))).toBe('Create change');
-    expect(text(page().querySelector('.page-header .btn-primary'))).toBe('Create change');
+    expect(create).toEqual([page().querySelector('.page-header a.btn-primary')]);
+    expect(create[0].getAttribute('href')).toBe('/new-change');
     expect(page().querySelector('beadle-grid')?.closest('section')?.hidden).toBe(true);
   });
 

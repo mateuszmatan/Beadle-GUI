@@ -60,18 +60,42 @@ describe('ChangeTexts', () => {
     expect(errorOf(page(), 'Short description')).not.toBe('');
   });
 
-  it('offers the generated text again for a text the user changed', () => {
-    fixture.componentInstance.generated.set(GENERATED);
+  it('regenerates a text the user changed, each with its own button under its field', () => {
+    const host = fixture.componentInstance;
+    const buttons = () => [...page().querySelectorAll('button')].map(text);
+    host.generated.set(GENERATED);
     fixture.detectChanges();
-    expect(buttonOf(page(), 'Use generated text')).toBeUndefined();
+    expect(buttons()).toEqual([]);
 
     type('Description', 'Mine');
-    expect(buttonOf(page(), 'Use generated text for the short description')).toBeUndefined();
-    buttonOf(page(), 'Use generated text for the description').click();
-    fixture.detectChanges();
+    expect(buttons()).toEqual(['Regenerate description']);
+    type('Short description', 'Mine too');
+    expect(buttons()).toEqual(['Regenerate short description', 'Regenerate description']);
+    const regenerate = buttonOf(page(), 'Regenerate short description');
+    expect(regenerate.className).toBe('btn btn-outline-primary regenerate');
+    expect(regenerate.type).toBe('button');
+    expect(regenerate.previousElementSibling).toBe(fieldOf(page(), 'Short description'));
 
-    expect(fixture.componentInstance.description.value).toBe(GENERATED.description);
-    expect(fixture.componentInstance.description.pristine).toBe(true);
-    expect(buttonOf(page(), 'Use generated text')).toBeUndefined();
+    const latest = { ...GENERATED, description: 'Release of CertScanner 4.2.' };
+    host.generated.set(latest);
+    fixture.detectChanges();
+    buttonOf(page(), 'Regenerate description').click();
+    fixture.detectChanges();
+    expect([host.description.value, host.description.pristine]).toEqual([latest.description, true]);
+    expect([host.shortDescription.value, host.shortDescription.dirty]).toEqual(['Mine too', true]);
+    expect(buttons()).toEqual(['Regenerate short description']);
+
+    regenerate.click();
+    fixture.detectChanges();
+    expect(host.shortDescription.value).toBe(GENERATED.shortDescription);
+    expect(host.shortDescription.pristine).toBe(true);
+    expect(buttons()).toEqual([]);
+  });
+
+  it('offers no regeneration without a generated text, as on a change ProTech holds', () => {
+    type('Short description', 'Mine');
+    type('Description', 'Mine');
+
+    expect(page().querySelector('button')).toBeNull();
   });
 });

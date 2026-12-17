@@ -4,6 +4,7 @@ import com.bbh.itss.beadle.frontend.support.BeadleSpecification
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 
+import static com.bbh.itss.beadle.frontend.support.ChangeStubs.ACTION_DETAILS
 import static com.bbh.itss.beadle.frontend.support.ChangeStubs.CERT_SECURE_CODING
 import static com.bbh.itss.beadle.frontend.support.ChangeStubs.CERT_TASKS
 import static com.bbh.itss.beadle.frontend.support.ChangeStubs.STALE
@@ -28,10 +29,13 @@ class ChangeTemplateAdminSpec extends BeadleSpecification {
                                                                      'Risk assessment', 'Secure coding'] as String[])
         assertThat(input(defaults(), 'Change number')).hasCount(0)
         hasValues(defaults(), ['Requested for'     : '', 'Business service': '', 'Assignment group': 'Technology Architecture',
-                               'Affected CI'       : 'CertScanner',
-                               'Jira project'      : 'CERT', 'Business approver': 'Grace Turner',
+                               'Affected CI'       : 'CertScanner', 'Business approver': 'Grace Turner',
                                'Level 1 manager'   : 'Olivia Bennett', 'Level 2 manager': 'James Carter',
-                               'Installation start': '18:00', 'Installation hours': '2', 'Validation hours': '1'])
+                               'Installation start time': '18:00', 'Installation duration (hours)': '2',
+                               'Post-Install validation duration (hours)': '1'])
+        assertThat(select(defaults(), 'Jira project').locator('option')).hasText(['CERT - CertScanner', 'PAYHUB'] as String[])
+        assertThat(selected(defaults(), 'Jira project')).hasText('CERT - CertScanner')
+        assertThat(selected(defaults(), 'AI generated code')).hasText('')
         assertThat(hintOf(defaults(), 'Requested for')).hasText('If left empty: the user who opens the change')
         assertThat(hintOf(defaults(), 'Assigned to')).hasText('If left empty: the user who opens the change')
         assertThat(hintOf(defaults(), 'Business service')).hasText('If left empty: the business service of the product')
@@ -60,10 +64,11 @@ class ChangeTemplateAdminSpec extends BeadleSpecification {
         assertThat(input(defaults(), 'Implementation date')).hasCount(0)
 
         when:
-        fillIn(defaults(), ['Assignment group'   : 'Certificate Services', 'Installation hours': '3',
+        fillIn(defaults(), ['Assignment group'   : 'Certificate Services', 'Installation duration (hours)': '3',
                             'First use plan'     : 'The security office confirms the first scan.',
                             'APO number'         : 'APO-24680',
                             'QC application link': 'https://certscanner-qc.bbh.com'])
+        choose(defaults(), 'AI generated code', 'Yes - 50% or more')
         choose(defaults(), 'Downtime', 'Yes')
         select(defaults(), 'Complexity of the change').click()
 
@@ -74,13 +79,13 @@ class ChangeTemplateAdminSpec extends BeadleSpecification {
         choose(defaults(), 'Complexity of the change', 'Very')
         choose(defaults(), 'How many privileged accounts', '2')
         fillIn(defaults(), ['Person 1': 'Jane Smith', 'Privileged access 1': 'adm_jsmith',
-                            'Person 2': 'Tom Brown', 'Privileged access 2': 'adm_tbrown'])
+                            'Person 2': 'Tom Brown', 'Privileged access 2': 'adm_tbrown', 'Action details': ACTION_DETAILS])
         button('Add change task', true).click()
         input(taskRows().nth(2), 'Assignment group').fill('release management')
 
         then:
         assertThat(defaults().locator('.accounts beadle-label'))
-                .hasText(['Person 1', 'Privileged access 1', 'Person 2', 'Privileged access 2'] as String[])
+                .hasText(['Person 1', 'Privileged access 1', 'Person 2', 'Privileged access 2', 'Action details'] as String[])
         assertThat(taskRows().nth(2).locator('.kind')).hasText('Release Management')
         assertThat(taskRows().nth(2).locator('beadle-label')).hasText(ADMIN_RELEASE_TASK_FIELDS as String[])
 
@@ -106,13 +111,15 @@ class ChangeTemplateAdminSpec extends BeadleSpecification {
             version == 2
             template.assignmentGroup == 'Certificate Services'
             template.requestedFor == null
+            template.aiGeneratedCode == 'Yes - 50% or more'
             template.downtime
             template.risk == null
             template.timing == [installationStart: '18:00', installationHours: 3, validationHours: 1]
             template.planning.firstUsePlan == 'The security office confirms the first scan.'
             template.riskAssessment.changeComplexity == 'Very'
             template.privilegedAccess == [required: true, users: [[user: 'Jane Smith', account: 'adm_jsmith'],
-                                                                  [user: 'Tom Brown', account: 'adm_tbrown']]]
+                                                                  [user: 'Tom Brown', account: 'adm_tbrown']],
+                                          actionDetails: ACTION_DETAILS]
             template.secureCodingTicket == null
             template.secureCoding == CERT_SECURE_CODING + [apoNumber: 'APO-24680', qcApplicationLink: 'https://certscanner-qc.bbh.com']
             tasks == [CERT_TASKS[0] + [platform: 'OpenShift', application: 'OCP'], CERT_TASKS[1],
@@ -137,7 +144,8 @@ class ChangeTemplateAdminSpec extends BeadleSpecification {
 
         then:
         hasValues(defaults(), ['Assignment group'   : 'Certificate Services', 'Person 1': 'Jane Smith',
-                               'Privileged access 1': 'adm_jsmith', 'APO number': 'APO-24680'])
+                               'Privileged access 1': 'adm_jsmith', 'Action details': ACTION_DETAILS, 'APO number': 'APO-24680'])
+        assertThat(selected(defaults(), 'AI generated code')).hasText('Yes - 50% or more')
         assertThat(selected(defaults(), 'How many privileged accounts')).hasText('1')
         assertThat(selected(defaults(), 'Complexity of the change')).hasText('Very')
         assertThat(selected(defaults(), 'Downtime')).hasText('Yes')
@@ -162,28 +170,28 @@ class ChangeTemplateAdminSpec extends BeadleSpecification {
         then:
         assertThat(page.locator('h1')).hasText('Payments Hub')
         assertThat(page.locator('.banner.info')).containsText('Not saved yet')
-        hasValues(defaults(), ['Jira project': 'PAYHUB', 'Assignment group': 'Payments Engineering',
-                               'Affected CI' : 'Payments Hub', 'Level 1 manager': ''])
+        hasValues(defaults(), ['Assignment group': 'Payments Engineering', 'Affected CI': 'Payments Hub', 'Level 1 manager': ''])
+        assertThat(selected(defaults(), 'Jira project')).hasText('PAYHUB')
         assertThat(selected(defaults(), 'Number of BBH users impacted')).hasText('Less than 5')
         assertThat(selected(defaults(), 'Business impact')).hasText('None')
         hasValues(taskRows().nth(0), ['Short description': 'Deploy Payments Hub to production'])
 
         when:
         input(defaults(), 'Backout plan').fill('')
-        input(defaults(), 'Installation start').fill('')
+        input(defaults(), 'Installation start time').fill('')
         choose(defaults(), 'How many privileged accounts', '1')
         input(taskRows().nth(1), 'Short description').fill(' ')
         button('Save template', true).click()
 
         then:
-        hasErrors(defaults(), ['Backout plan': 'Required', 'Installation start': 'Required', 'Person 1': 'Required',
+        hasErrors(defaults(), ['Backout plan': 'Required', 'Installation start time': 'Required', 'Person 1': 'Required',
                                'Privileged access 1': 'Required'])
         assertThat(errorOf(taskRows().nth(1), 'Short description')).hasText('Required')
         assertThat(saveError()).hasText('Some fields need your attention.')
         api.requests('PUT', '/api/products/2/change-profile').isEmpty()
 
         when:
-        fillIn(defaults(), ['Backout plan': 'Switch the gateway back to the previous release.', 'Installation start': '19:30'])
+        fillIn(defaults(), ['Backout plan': 'Switch the gateway back to the previous release.', 'Installation start time': '19:30'])
         lookUp(defaults(), 'Person 1', 'ann', 'Ann Lee')
         input(defaults(), 'Privileged access 1').fill('alee')
         input(taskRows().nth(1), 'Short description').fill('Validate the gateway')
@@ -200,11 +208,11 @@ class ChangeTemplateAdminSpec extends BeadleSpecification {
         then:
         assertThat(saveError()).hasCount(0)
         assertThat(page.locator('.banner.info')).hasCount(0)
-        hasValues(defaults(), ['Installation start': '18:00'])
+        hasValues(defaults(), ['Installation start time': '18:00'])
         assertThat(selected(defaults(), 'How many privileged accounts')).hasText('None')
 
         when:
-        fillIn(defaults(), ['Backout plan': 'Switch the gateway back to the previous release.', 'Installation start': '19:30'])
+        fillIn(defaults(), ['Backout plan': 'Switch the gateway back to the previous release.', 'Installation start time': '19:30'])
         choose(defaults(), 'How many privileged accounts', '1')
         lookUp(defaults(), 'Person 1', 'ann', 'Ann Lee')
         input(defaults(), 'Privileged access 1').fill('alee')
@@ -221,7 +229,7 @@ class ChangeTemplateAdminSpec extends BeadleSpecification {
         with(awaitRequest('PUT', '/api/products/2/change-profile', 3).json()) {
             version == 0
             template.timing.installationStart == '19:30'
-            template.privilegedAccess.users == [[user: 'Ann Lee', account: 'alee']]
+            template.privilegedAccess == [required: true, users: [[user: 'Ann Lee', account: 'alee']], actionDetails: null]
             tasks*.shortDescription == ['Deploy Payments Hub to production', 'Validate the gateway']
         }
         ownErrors().findAll { !it.contains('400') && !it.contains('409') }.isEmpty()

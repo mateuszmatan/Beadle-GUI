@@ -215,6 +215,24 @@ class MigrationSpec extends Specification {
         actions() == ['CHANGE_RAISED/CHANGE']
     }
 
+    def "011 adds the AI generated code and the action details to templates and changes, and rolls back"() {
+        given:
+        liquibase.update('')
+        List<String> added = ['AI_GENERATED_CODE', 'ACTION_DETAILS']
+
+        expect:
+        ['BEADLE_CHANGE_PROFILE', 'BEADLE_PRODUCTION_CHANGE'].every { table ->
+            added.every { nullable(table, it) } && length(table, 'AI_GENERATED_CODE') == 100
+                    && length(table, 'ACTION_DETAILS') == 2000
+        }
+
+        when:
+        rollBackSince('011-')
+
+        then:
+        ['BEADLE_CHANGE_PROFILE', 'BEADLE_PRODUCTION_CHANGE'].every { table -> columns(table).disjoint(added) }
+    }
+
     private void updateBefore(String id) {
         liquibase.update(liquibase.listUnrunChangeSets(new Contexts(), new LabelExpression())
                 .findIndexOf { it.id.startsWith(id) }, '')
@@ -253,6 +271,11 @@ class MigrationSpec extends Specification {
 
     private List<String> columns(String table) {
         jdbc.queryForList('SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = ?', String, table)
+    }
+
+    private int length(String table, String column) {
+        jdbc.queryForObject('''SELECT CHARACTER_MAXIMUM_LENGTH FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = ?
+                AND COLUMN_NAME = ?''', Integer, table, column)
     }
 
     private boolean nullable(String table, String column) {

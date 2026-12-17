@@ -1,5 +1,5 @@
 import {AbstractControl} from '@angular/forms';
-import {area, choice, count, Field, FieldOption, find, line, mono, optionsOf} from '../shared/fields';
+import {area, choice, count, Field, FieldOption, find, line, mono} from '../shared/fields';
 import {HTTP_URL_ERROR} from '../shared/form-controls';
 import {APPROVAL_STATES, approvalOf, JiraProject, labelOf, ProductionChange, STATES} from './change-api';
 import {JIRA_KEY_ERROR, MAX_PRIVILEGED_USERS, TemplateForm, TIME_ERROR,} from './change-template-model';
@@ -16,9 +16,9 @@ export interface Section {
 }
 
 export interface Fact {
+  key: string;
   label: string;
   value: string | null;
-  placeholder?: string;
   mono?: boolean;
 }
 
@@ -52,7 +52,6 @@ export const SECTIONS: readonly Section[] = [
     key: 'privileged',
     step: 'Privileged access',
     title: 'Privileged access',
-    lead: `Accounts with extra rights, such as admin accounts, that people need for this change, up to ${MAX_PRIVILEGED_USERS}: the person on the left, the privileged access on the right.`,
   },
   {
     key: 'risk',
@@ -71,16 +70,14 @@ export const SECTIONS: readonly Section[] = [
 
 export const WIZARD_SECTIONS = SECTIONS.filter((section) => section.key !== 'secure');
 
-export const NUMBER_PENDING = 'Given by ProTech when created';
-
 export function changeFacts(
   change: Pick<ProductionChange, 'number' | 'state' | 'openedBy'>,
 ): Fact[] {
   return [
-    {label: 'Change number', value: change.number, placeholder: NUMBER_PENDING, mono: true},
-    {label: 'Approval', value: labelOf(APPROVAL_STATES, approvalOf(change.state))},
-    {label: 'Opened by', value: change.openedBy},
-    {label: 'State', value: labelOf(STATES, change.state)},
+    {key: 'number', label: 'Change number', value: change.number, mono: true},
+    {key: 'approval', label: 'Approval', value: labelOf(APPROVAL_STATES, approvalOf(change.state))},
+    {key: 'openedBy', label: 'Opened by', value: change.openedBy},
+    {key: 'state', label: 'State', value: labelOf(STATES, change.state)},
   ];
 }
 
@@ -98,25 +95,26 @@ export const REQUEST_FIELDS: readonly Field[] = [
   choice('category', 'Category', []),
   person('assignedTo', 'Assigned to'),
   choice('type', 'Type', []),
-  line('release', 'Release', '', 6, {
-    ...find('releases'),
-    hint: 'If left empty: the Fix Version, the Jira release of the change',
-  }),
-  line('configurationItem', 'Affected CI', '', 6, {
-    ...find('configuration-items', {detail: 'directBusinessService'}),
-    hint: 'The system the change touches, as ProTech names it',
-  }),
+  line('release', 'Release', '', 6, find('releases')),
+  line('configurationItem', 'Affected CI', '', 6, find('configuration-items', {detail: 'directBusinessService'})),
   mono('incident', 'Incident', '', 6, {...find('incidents'), placeholder: 'INC0012345'}),
   line('directBusinessService', 'Direct business service', '', 6, {
     readonly: true,
     hint: 'Filled in from the Affected CI',
   }),
   mono('problem', 'Problem', '', 6, {...find('problems'), placeholder: 'PRB0001234'}),
+  choice('aiGeneratedCode', 'AI generated code', []),
 ];
 
-export const EXCLUDED_FROM_ADMIN_TEMPLATE = ['incident', 'problem', 'release', 'directBusinessService'];
-
 export const RISK = {key: 'risk', label: 'Risk', hint: 'Worked out from the risk assessment'};
+
+export const EXCLUDED_FROM_ADMIN_TEMPLATE = ['incident', 'problem', 'release', 'directBusinessService', RISK.key];
+
+/**
+ * The facts and fields New Change neither asks for nor reviews: the change keeps them, most of
+ * them for ProTech to fill.
+ */
+export const EXCLUDED_FROM_NEW_CHANGE = ['number', 'approval', 'state', 'incident', 'directBusinessService', RISK.key];
 
 export const CLOSING_FIELDS: readonly Field[] = [
   line('affectedClients', 'Affected clients', '', 6, find('clients', {append: true})),
@@ -128,6 +126,7 @@ export const ADMIN_HINTS: Record<string, string> = {
   requestedBy: OPENER_HINT,
   assignedTo: OPENER_HINT,
   businessService: BUSINESS_SERVICE_HINT,
+  configurationItem: 'The system the change touches, as ProTech names it',
 };
 
 
@@ -173,6 +172,8 @@ export const USER_FIELDS: readonly Field[] = [
   person('user', 'Person'),
   mono('account', 'Privileged access'),
 ];
+
+export const ACTION_FIELDS: readonly Field[] = [area('actionDetails', 'Action details', '', 12)];
 
 export const RISK_FIELDS: readonly Field[] = [
   choice('bbhWorkgroups', 'Number of BBH workgroups impacted', []),
@@ -242,7 +243,7 @@ const LABELS: [string, readonly Pick<Field, 'key' | 'label'>[]][] = [
   ['approvers.', APPROVAL_FIELDS],
   ['timing.', TIMING_FIELDS],
   ['planning.', PLANNING_FIELDS],
-  ['privilegedAccess.', [...COUNT_FIELDS, {key: 'users', label: 'Privileged accounts'}]],
+  ['privilegedAccess.', [...COUNT_FIELDS, ...ACTION_FIELDS, {key: 'users', label: 'Privileged accounts'}]],
   ['privilegedAccess.users.', USER_FIELDS],
   ['riskAssessment.', RISK_FIELDS],
   ['secureCoding.', SECURE_DEFAULT_FIELDS],
@@ -274,8 +275,7 @@ export function sectionControls(form: TemplateForm, section: SectionKey): Abstra
   return CONTROLS[section].map((key) => form.get(key)!);
 }
 
-export function jiraProjectsFields(projects: JiraProject []) {
-  return [
-    choice('jiraProjectKey', 'Jira project', optionsOf(projects.map(it => it.key)), '', 6, {error: JIRA_KEY_ERROR}),
-  ]
+export function jiraProjectsFields(projects: JiraProject[]) {
+  const options = projects.map(({key, name}) => ({value: key, label: name ? `${key} - ${name}` : key}));
+  return [choice('jiraProjectKey', 'Jira project', options, '', 6, {error: JIRA_KEY_ERROR})];
 }

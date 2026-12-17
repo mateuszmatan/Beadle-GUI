@@ -60,8 +60,10 @@ class ChangePersistenceAdaptersSpec extends PersistenceSpecification {
             businessService: 'Corporate Technology', assignedTo: 'Grace Turner', release: 'R 4.2', incident: 'INC0012345',
             directBusinessService: 'Certificate management', problem: 'PRB0001234',
             affectedClients: 'Fund administration clients', usersAffected: 'Fund accountants', downtime: true,
+            aiGeneratedCode: 'Yes - less than 50%',
             timing: new Timing('20:30', 3, 2), privilegedAccess: new PrivilegedAccess(true, [
-            new PrivilegedUser('Jane Smith', 'adm_jsmith'), new PrivilegedUser('Ann Lee', 'adm_alee')]),
+            new PrivilegedUser('Jane Smith', 'adm_jsmith'), new PrivilegedUser('Ann Lee', 'adm_alee')],
+            'Restart the certificate services.'),
             riskAssessment: risk(bbhUsers: 'All users', backoutTesting: 'Unable to test'),
             secureCodingTicket: 'SCP-1234', secureCoding: secureCoding())
     static final ChangeTemplate ADMIN_FULL = FULL.toBuilder()
@@ -107,8 +109,8 @@ class ChangePersistenceAdaptersSpec extends PersistenceSpecification {
         def created = profiles.save(ChangeProfile.create(product.id(), FULL, tasks()))
         entities.clear()
         def changed = profiles.save(profiles.find(product.id()).get().change(0L,
-                template(approvers: new Approvers('Emma Brooks', null, null, null), privilegedAccess: privileged(3)),
-                tasks(3).reverse()))
+                template(approvers: new Approvers('Emma Brooks', null, null, null), aiGeneratedCode: 'No',
+                        privilegedAccess: privileged(3, 'Run the scripts.')), tasks(3).reverse()))
         entities.clear()
 
         then:
@@ -119,14 +121,14 @@ class ChangePersistenceAdaptersSpec extends PersistenceSpecification {
         created.updatedAt() != null
         changed.version() == 1
         profiles.find(product.id()).get() == changed
-        changed.template().privilegedAccess() == privileged(3)
+        changed.template().privilegedAccess() == privileged(3, 'Run the scripts.')
         changed.tasks() == tasks(3).reverse()
         jdbc.queryForMap('''SELECT L1_MANAGER, L2_MANAGER, TIMING_INSTALLATION_START, TEST_SUMMARY, DOWNTIME,
-                PRIVILEGED_ACCESS_REQUIRED, RISK_BBH_USERS, REQUEST_BUSINESS_SERVICE FROM BEADLE_CHANGE_PROFILE
-                WHERE PRODUCT_ID = ?''', product.id()) ==
+                PRIVILEGED_ACCESS_REQUIRED, RISK_BBH_USERS, REQUEST_BUSINESS_SERVICE, AI_GENERATED_CODE,
+                ACTION_DETAILS FROM BEADLE_CHANGE_PROFILE WHERE PRODUCT_ID = ?''', product.id()) ==
                 [L1_MANAGER: 'Emma Brooks', L2_MANAGER: null, TIMING_INSTALLATION_START: '18:00',
                  TEST_SUMMARY: TEST_SUMMARY, DOWNTIME: 0, PRIVILEGED_ACCESS_REQUIRED: 1, RISK_BBH_USERS: '5-25',
-                 REQUEST_BUSINESS_SERVICE: null]
+                 REQUEST_BUSINESS_SERVICE: null, AI_GENERATED_CODE: 'No', ACTION_DETAILS: 'Run the scripts.']
         jdbc.queryForList('''SELECT u.POSITION, u.USER_NAME, u.ACCOUNT_NAME FROM BEADLE_CHANGE_PROFILE_PRIVILEGED_USER u
                 JOIN BEADLE_CHANGE_PROFILE p ON p.ID = u.PROFILE_ID WHERE p.PRODUCT_ID = ? ORDER BY u.POSITION''',
                 product.id()) == (1..3).collect { [POSITION: it - 1, USER_NAME: "User $it".toString(),
@@ -240,8 +242,8 @@ class ChangePersistenceAdaptersSpec extends PersistenceSpecification {
                 saved.id()) == 2
         jdbc.queryForMap('''SELECT OPENED_BY, REQUESTED_FOR, REQUESTED_BY, REQUEST_BUSINESS_SERVICE, ASSIGNED_TO,
                 DIRECT_BUSINESS_SERVICE, USERS_AFFECTED, SECURE_CODING_TICKET, APO_NUMBER, BITBUCKET_URL, ARTIFACT_LINK,
-                QC_APPLICATION_LINK, CHANGE_TYPE, CATEGORY, RISK_BBH_USERS, RISK_BACKOUT_TESTING, SUPPORT_APPROVER
-                FROM BEADLE_PRODUCTION_CHANGE WHERE ID = ?''', saved.id()) ==
+                QC_APPLICATION_LINK, CHANGE_TYPE, CATEGORY, RISK_BBH_USERS, RISK_BACKOUT_TESTING, SUPPORT_APPROVER,
+                AI_GENERATED_CODE, ACTION_DETAILS FROM BEADLE_PRODUCTION_CHANGE WHERE ID = ?''', saved.id()) ==
                 [OPENED_BY: 'Mateusz Matan', REQUESTED_FOR: 'Ann Lee', REQUESTED_BY: 'Jane Smith',
                  REQUEST_BUSINESS_SERVICE: 'Corporate Technology', ASSIGNED_TO: 'Grace Turner',
                  DIRECT_BUSINESS_SERVICE: 'Certificate management', USERS_AFFECTED: 'Fund accountants',
@@ -249,7 +251,8 @@ class ChangePersistenceAdaptersSpec extends PersistenceSpecification {
                  BITBUCKET_URL: 'https://bitbucket.bbh.com/projects/CERT/repos/cert',
                  ARTIFACT_LINK: 'https://jenkins.bbh.com/job/CERT/job/cert-release/',
                  QC_APPLICATION_LINK: 'https://cert.qc.bbh.com', CHANGE_TYPE: 'STANDARD', CATEGORY: 'Application',
-                 RISK_BBH_USERS: 'All users', RISK_BACKOUT_TESTING: 'Unable to test', SUPPORT_APPROVER: 'Jane Smith']
+                 RISK_BBH_USERS: 'All users', RISK_BACKOUT_TESTING: 'Unable to test', SUPPORT_APPROVER: 'Jane Smith',
+                 AI_GENERATED_CODE: 'Yes - less than 50%', ACTION_DETAILS: 'Restart the certificate services.']
     }
 
     def "a created change is found by its ProTech number with its tasks"() {
@@ -269,7 +272,7 @@ class ChangePersistenceAdaptersSpec extends PersistenceSpecification {
 
         when:
         def saved = changes.save(ProductionChange.draft(changeProducts.get(product.id()), 'Mateusz Matan',
-                FIX_VERSION, schedule(), bare, [epic('CERT-1', 'Expiry alerts')], [], null, null)
+                FIX_VERSION, schedule(), bare, 'Certificates', [epic('CERT-1', 'Expiry alerts')], [], null, null)
                 .created(CREATED).numbered('CHG0001009', null).withTasks([task(1).withNumber('CTASK0002019')]))
         entities.clear()
 
@@ -488,7 +491,7 @@ class ChangePersistenceAdaptersSpec extends PersistenceSpecification {
 
     private ProductionChange create(String number, List<String> taskNumbers, Product owner) {
         ProductionChange.draft(changeProducts.get(owner.id()), 'Mateusz Matan', FIX_VERSION, DOWNTIME, FULL,
-                [epic('CERT-1', 'Expiry alerts')], [story('CERT-2', 'E-mail', 'CERT-1')], null, null)
+                'Certificates', [epic('CERT-1', 'Expiry alerts')], [story('CERT-2', 'E-mail', 'CERT-1')], null, null)
                 .withSecureCoding(FULL.secureCoding(), 'SCP-2001')
                 .created(CREATED).numbered(number, changeUrl(number))
                 .withTasks(taskNumbers.withIndex().collect { String taskNumber, int index ->

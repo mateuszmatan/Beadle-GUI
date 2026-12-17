@@ -2,6 +2,7 @@ package com.bbh.itss.beadle.adapter.out.internal
 
 import com.bbh.itss.beadle.adapter.out.http.ServiceClientSpecification
 import com.bbh.itss.beadle.domain.change.JiraIssue
+import com.bbh.itss.beadle.domain.change.JiraProject
 import com.bbh.itss.beadle.domain.change.JiraVersion
 import com.bbh.itss.beadle.domain.change.SecureCodingTicket
 
@@ -46,6 +47,16 @@ class InternalClientSpec extends ServiceClientSpecification {
         service.requests*.decodedQuery == [null, 'fixVersion=CERT 4.2+hotfix',
                                            'fixVersion=CERT 4.2&epicKeys=CERT-12,CERT-13']
         service.requests.every { it.header('Authorization') == "Bearer $TOKEN" }
+    }
+
+    def "the Jira projects come from Beadle-Internal with their keys and names"() {
+        given:
+        service.answer('GET', '/api/internal/jira/projects', 200,
+                [[key: 'CERT', name: 'CertScanner'], [key: 'FATMT', name: 'FATM']])
+
+        expect:
+        internal.projects() == [new JiraProject('CERT', 'CertScanner'), new JiraProject('FATMT', 'FATM')]
+        service.requests*.path == ['/api/internal/jira/projects']
     }
 
     def "a secure coding ticket is created in CyberTrack through Beadle-Internal with an ISO implementation date"() {

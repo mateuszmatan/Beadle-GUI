@@ -93,12 +93,16 @@
               }
             </div>
           }
-          <beadle-template-section [form]="form" section="request" [facts]="facts()" />
+          <beadle-template-section
+            [form]="form"
+            section="request"
+            [facts]="facts()"
+            [hidden]="hidden"
+          />
         }
       }
       @case ('jira') {
         <h2>{{ current()!.title }}</h2>
-        <p class="lead">{{ current()!.lead }}</p>
         <div class="find">
           <beadle-form-field class="project read-only">
             <beadle-label>Jira project</beadle-label>
@@ -278,31 +282,22 @@
         />
       }
       @case ('review') {
-        <h2>Check the change and create it in ProTech</h2>
+        <h2>Review</h2>
         <p class="lead">
-          Check every value, then create the change: ProTech gives it its change number (CHG). Two
-          steps follow: adding its change tasks (CTASKs), which carry that number, and creating its
-          secure coding ticket in CyberTrack.
+          Verify each value, then create a change in ServiceNow. In the next steps, you will be able
+          to add tasks associated with the change and create a ticket in the CyberTrack system.
         </p>
         @if (previewing()) {
           <beadle-loading />
         }
         @if (preview(); as draft) {
-          <h3>Every value of the change</h3>
-          <beadle-change-summary [change]="draft" />
-          <p class="scope">
-            {{ counted(draft.epicKeys.length, 'epic') }} and
-            {{ counted(draft.storyKeys.length, 'story', 'stories') }} of Fix Version
-            {{ draft.fixVersion }}
-          </p>
-          <div class="texts">
-            <beadle-change-texts
-              [shortDescription]="shortDescription"
-              [description]="description"
-              [generated]="draft"
-              [rows]="11"
-            />
-          </div>
+          <beadle-change-summary [change]="draft" layout="review" />
+          <dl class="rows review-texts">
+            <dt>Short description</dt>
+            <dd>{{ shortDescription.value }}</dd>
+            <dt>Description</dt>
+            <dd>{{ description.value }}</dd>
+          </dl>
         }
       }
       @case ('tasks') {
@@ -416,9 +411,6 @@
       }
       @default {
         <h2>{{ current()!.title }}</h2>
-        @if (current()!.lead; as lead) {
-          <p class="lead">{{ lead }}</p>
-        }
         <beadle-template-section [form]="details()!" [section]="current()!.key" />
       }
     }

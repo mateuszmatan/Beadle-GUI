@@ -187,9 +187,6 @@ export function matches(row: ChangeRow, filters: ChangeFilters): boolean {
         @if (changes.hasValue() && !all().length) {
           <div class="card empty-state">
             <h3>No changes for {{ businessServiceName() }} yet</h3>
-            @if(this.currentUser.hasAny('BEADLE_ADMIN', 'BEADLE_USER')) {
-                <a class="btn btn-primary" [routerLink]="newChange.path">Create change</a>
-            }
           </div>
         }
       }

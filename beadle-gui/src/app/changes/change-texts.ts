@@ -10,18 +10,6 @@ import { FORM_FIELD } from '../ui/form-field';
   imports: [ReactiveFormsModule, FORM_FIELD],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
-    @if (generated(); as text) {
-      @if (shortDescription().value !== text.shortDescription) {
-        <button
-          type="button"
-          class="text-link new-text"
-          aria-label="Use generated text for the short description"
-          (click)="use(shortDescription(), text.shortDescription)"
-        >
-          Use generated text
-        </button>
-      }
-    }
     <beadle-form-field>
       <beadle-label>Short description</beadle-label>
       <input beadleInput [formControl]="shortDescription()" maxlength="160" required />
@@ -31,14 +19,13 @@ import { FORM_FIELD } from '../ui/form-field';
       <beadle-error>{{ errorText(shortDescription()) }}</beadle-error>
     </beadle-form-field>
     @if (generated(); as text) {
-      @if (description().value !== text.description) {
+      @if (shortDescription().value !== text.shortDescription) {
         <button
           type="button"
-          class="text-link new-text"
-          aria-label="Use generated text for the description"
-          (click)="use(description(), text.description)"
+          class="btn btn-outline-primary regenerate"
+          (click)="use(shortDescription(), text.shortDescription)"
         >
-          Use generated text
+          Regenerate short description
         </button>
       }
     }
@@ -48,6 +35,17 @@ import { FORM_FIELD } from '../ui/form-field';
       <beadle-hint class="length-hint">{{ byteLength(description().value) }} / 4000</beadle-hint>
       <beadle-error>{{ errorText(description()) }}</beadle-error>
     </beadle-form-field>
+    @if (generated(); as text) {
+      @if (description().value !== text.description) {
+        <button
+          type="button"
+          class="btn btn-outline-primary regenerate"
+          (click)="use(description(), text.description)"
+        >
+          Regenerate description
+        </button>
+      }
+    }
   `,
   styles: `
     :host {
@@ -61,7 +59,8 @@ import { FORM_FIELD } from '../ui/form-field';
       font-size: 12px;
     }
 
-    .new-text {
+    .regenerate {
+      --bs-btn-bg: var(--beadle-card);
       align-self: flex-start;
     }
 
@@ -74,7 +73,7 @@ import { FORM_FIELD } from '../ui/form-field';
 export class ChangeTexts {
   readonly shortDescription = input.required<FormControl<string>>();
   readonly description = input.required<FormControl<string>>();
-  /** The texts Beadle wrote, offered again once the user changed them; none on a change ProTech holds. */
+  /** The texts Beadle generated, to regenerate one the user changed; none on a change ProTech holds. */
   readonly generated = input<{ shortDescription: string; description: string } | null>(null);
   readonly rows = input(9);
 

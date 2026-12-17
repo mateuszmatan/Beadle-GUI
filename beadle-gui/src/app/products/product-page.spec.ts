@@ -5,6 +5,7 @@ import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import {
+  aiGeneratedCodes,
   changeOptions,
   changeProfile,
   changeTemplate,
@@ -49,6 +50,7 @@ describe('ProductPage', () => {
     http.expectOne('/api/business-services').flush([]);
     await settle();
     http.expectOne('/api/changes/options').flush(changeOptions());
+    http.expectOne('/api/lookups/ai-generated-code').flush(aiGeneratedCodes());
     http.expectOne('/api/products/jira/projects').flush([{ key: 'CERT' }]);
     await settle();
   }
@@ -161,6 +163,7 @@ describe('ProductPage', () => {
     http.expectOne('/api/products/1/change-profile').flush(changeProfile());
     await settle();
     http.expectOne('/api/changes/options').flush(changeOptions());
+    http.expectOne('/api/lookups/ai-generated-code').flush(aiGeneratedCodes());
     http.expectOne('/api/products/jira/projects').flush([{ key: 'CERT' }]);
     await settle();
     expect(page().querySelector('.banner')).toBeNull();

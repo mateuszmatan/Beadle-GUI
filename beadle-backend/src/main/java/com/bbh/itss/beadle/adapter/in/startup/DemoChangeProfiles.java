@@ -61,6 +61,8 @@ public class DemoChangeProfiles {
     static final String DATABASE_GROUP = "Database Administration";
     static final List<PrivilegedUser> PRIVILEGED_USERS = List.of(
             new PrivilegedUser("Priya Natarajan", "adm_pnatarajan"), new PrivilegedUser("Marcus Webb", "adm_mwebb"));
+    static final String PRIVILEGED_ACTIONS = "Restart the payment gateway services and apply the release"
+            + " configuration on the production servers.";
     static final List<String> IMPACTS = List.of("None", "Medium", "High");
     static final List<Integer> NAMED_CLIENTS = List.of(0, 1, 3, 5);
 
@@ -130,7 +132,8 @@ public class DemoChangeProfiles {
                 BUSINESS_APPROVERS.get(random.nextInt(BUSINESS_APPROVERS.size())), null);
         Timing timing = new Timing(START_TIMES.get(random.nextInt(START_TIMES.size())), 2 + level, 1);
         PrivilegedAccess access = PRIVILEGED_PRODUCT.equals(product.name())
-                ? new PrivilegedAccess(true, PRIVILEGED_USERS) : PrivilegedAccess.NONE;
+                ? new PrivilegedAccess(true, PRIVILEGED_USERS, PRIVILEGED_ACTIONS) : PrivilegedAccess.NONE;
+        List<String> aiCode = found("ai-generated-code", null).stream().map(Lookup::value).toList();
         String outside = answer(CLIENTS_OUTSIDE_BBH, level, random);
         List<String> clients = new ArrayList<>(found("clients", null).stream().map(Lookup::value).toList());
         shuffle(clients, random);
@@ -151,7 +154,8 @@ public class DemoChangeProfiles {
                 .affectedClients(clients.stream().limit(named).collect(joining(", ")))
                 .usersAffected(USERS_AFFECTED.get(level).formatted(product.name())).approvers(approvers)
                 .downtime(level == 2).timing(timing).privilegedAccess(access).riskAssessment(risk)
-                .secureCoding(secureCodingOf(product, random)).build();
+                .secureCoding(secureCodingOf(product, random))
+                .aiGeneratedCode(aiCode.isEmpty() ? null : aiCode.get(random.nextInt(aiCode.size()))).build();
     }
 
     private List<Lookup> found(String kind, String query) {

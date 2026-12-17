@@ -630,12 +630,16 @@ input[type='number'] {
   }
 }
 
+/* A button centres its label by itself and an anchor does not: here both do, at whatever height. */
 .btn {
   --bs-btn-padding-y: 3px;
   --bs-btn-padding-x: 12px;
   --bs-btn-font-size: 12px;
   --bs-btn-font-weight: 600;
   --bs-btn-line-height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   white-space: nowrap;
 }
 
@@ -656,15 +660,11 @@ input[type='number'] {
 .btn-icon {
   --bs-btn-padding-x: 4px;
   --bs-btn-padding-y: 2px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   line-height: 1;
 }
 
 .btn .beadle-spinner {
   margin-right: 8px;
-  vertical-align: middle;
 }
 
 .form-control,
@@ -928,6 +928,11 @@ svg-icon svg {
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
+  }
+
+  /* A separator after the last column separates nothing and doubles the frame of the card. */
+  .ag-header-cell:last-child {
+    --ag-header-column-separator-display: none;
   }
 
   .ag-cell {

@@ -37,7 +37,7 @@ class BeadleAdminSpec extends BeadleSpecification {
         page.waitForURL('**/admin/business-services')
 
         then:
-        assertThat(gridHeaders()).hasText(['Business service', 'Products', ''] as String[])
+        assertThat(gridHeaders()).hasText(['Business service', 'Products', 'Actions'] as String[])
         assertThat(page.locator('section.chart')).hasCount(0)
         assertThat(page.locator('.list-header .summary')).hasText('5 business services with 2 products')
         assertThat(page.locator('.business-services .section-help')).hasText('Business service names must exactly ' +
@@ -59,9 +59,6 @@ class BeadleAdminSpec extends BeadleSpecification {
     }
 
     def "the Products tab lists the products by business service and opens the page of a product"() {
-        given:
-        api.get('/api/products/jira/projects') {[[key: 'test']]}
-
         when:
         open('/admin/products')
 
@@ -82,7 +79,6 @@ class BeadleAdminSpec extends BeadleSpecification {
 
     def "an administrator adds a product and lands on its page"() {
         given:
-        api.get('/api/products/jira/projects') {[[key: 'test']]}
         api.respond('POST', '/api/products', problem(400, 'Bad Request', 'Beadle did not accept some values.',
                 [problems: [[field: 'ownerTeam', message: 'is not a BBH team']]]))
         api.get('/api/products/3/change-profile') {
@@ -91,6 +87,11 @@ class BeadleAdminSpec extends BeadleSpecification {
 
         when:
         open('/admin/products')
+
+        then:
+        assertThat(card('Custody').locator('button.btn-primary')).hasText('Add product template')
+
+        when:
         buttonIn(card('Custody'), 'Add product to Custody').click()
 
         then:

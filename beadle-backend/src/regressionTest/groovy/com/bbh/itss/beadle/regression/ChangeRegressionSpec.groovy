@@ -14,6 +14,10 @@ import static java.time.temporal.ChronoUnit.MINUTES
 
 class ChangeRegressionSpec extends ChangeRegressionSpecification {
 
+    static final Map PRIVILEGED = ['privilegedAccess.required'     : true,
+                                   'privilegedAccess.users'        : [[user: 'Ann Lee', account: 'adm_alee']],
+                                   'privilegedAccess.actionDetails': 'Restart the services.']
+
     def "a product's change template is saved at the version it read and a stale save is refused 409"() {
         given:
         def created = createProduct(product(code: uniqueCode(), name: "Ledger ${uniqueCode()}", ownerTeam: 'Ledger Ops'))
@@ -22,8 +26,8 @@ class ChangeRegressionSpec extends ChangeRegressionSpecification {
         when:
         def suggested = api.get(path)
         def saved = api.put(path, [version: null, template: templateJson(), tasks: tasksJson()], token)
-        def changed = api.put(path, [version: 0, template: templateJson('approvers.l1Manager': ' Emma Brooks ',
-                jiraProjectKey: 'ledg'), tasks: [[assignmentGroup: ' Service Desk ', shortDescription: ' Tell the users ',
+        def changed = api.put(path, [version: 0, template: templateJson(PRIVILEGED + ['approvers.l1Manager': ' Emma Brooks ',
+                jiraProjectKey: 'ledg', aiGeneratedCode: ' No ']), tasks: [[assignmentGroup: ' Service Desk ', shortDescription: ' Tell the users ',
                                                    description: ' Post the notice. ']]], token)
         def stale = api.put(path, [version: 0, template: templateJson(), tasks: tasksJson()], token)
 
@@ -36,7 +40,8 @@ class ChangeRegressionSpec extends ChangeRegressionSpecification {
         saved.json.template == returned(templateJson())
         changed.status == 200
         changed.json.version == 1
-        changed.json.template == returned(templateJson('approvers.l1Manager': 'Emma Brooks', jiraProjectKey: 'LEDG'))
+        changed.json.template == returned(templateJson(PRIVILEGED + ['approvers.l1Manager': 'Emma Brooks',
+                jiraProjectKey: 'LEDG', aiGeneratedCode: 'No']))
         changed.json.tasks*.subMap('assignmentGroup', 'shortDescription', 'description') ==
                 [[assignmentGroup: 'Service Desk', shortDescription: 'Tell the users', description: 'Post the notice.']]
         stale.status == 409
@@ -58,7 +63,8 @@ class ChangeRegressionSpec extends ChangeRegressionSpecification {
         def epics = api.get("/api/products/$created.id/jira/epics?fixVersion=${enc(fixVersion)}").json
         def stories = api.get("/api/products/$created.id/jira/stories?fixVersion=${enc(fixVersion)}" +
                 "&epics=${epics*.key.join(',')}").json
-        def request = change(created, fixVersion, epics*.key, stories*.key, [template: templateJson(jiraProjectKey: key)])
+        def request = change(created, fixVersion, epics*.key, stories*.key, [template: templateJson(PRIVILEGED +
+                [jiraProjectKey: key, aiGeneratedCode: api.get('/api/lookups/ai-generated-code').json[1].value])])
         def preview = api.post('/api/changes/preview', request, token)
 
         then:
@@ -70,8 +76,9 @@ class ChangeRegressionSpec extends ChangeRegressionSpecification {
         preview.json.subMap('state', 'businessServiceId', 'businessServiceName', 'openedBy', 'fixVersion', 'tasks') ==
                 [state: 'DRAFT', businessServiceId: 3, businessServiceName: 'Corporate Technology', openedBy: SIGNED_IN,
                  fixVersion: fixVersion, tasks: []]
-        preview.json.shortDescription == "$created.name $fixVersion: ${epics*.summary.join('; ')}"
-        stories.every { preview.json.description.contains("- $it.key $it.summary") }
+        key in api.get('/api/products/jira/projects').json*.key
+        preview.json.shortDescription == "[Corporate Technology] $key project, Fix Version: $fixVersion"
+        preview.json.description == (epics + [null] + stories).collect { it ? "$it.key $it.summary" : '' }.join('\n')
 
         when:
         def posted = api.post('/api/changes', request, token)
@@ -86,6 +93,10 @@ class ChangeRegressionSpec extends ChangeRegressionSpecification {
         posted.json.number ==~ /CHG\d{7}/
         posted.json.url == "https://protech.bbh.com/$posted.json.number"
         posted.json.shortDescription == preview.json.shortDescription
+        posted.json.description == preview.json.description
+        [posted.json.template, SERVICES.proTechChange(posted.json.number as String).template].every {
+            it.aiGeneratedCode == 'Yes - less than 50%' && it.privilegedAccess == request.template.privilegedAccess
+        }
         posted.json.epicKeys == epics*.key
         posted.json.storyKeys == stories*.key
         posted.json.workflow == [[state: 'DRAFT', enteredAt: posted.json.createdAt]]

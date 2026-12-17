@@ -20,18 +20,22 @@ through running them together and deploying them.
   `gradle/libs.versions.toml`. Plugins and libraries come from the BBH Nexus only: the services build inside the BBH
   network or on the VPN.
 - Profiles: `local` (the default) runs on a BBH laptop with an H2 file database in Oracle mode and the demo adapters,
-  and Beadle-GUI signs everybody in as one fixed user. `rd`, `qc` and `prod` (grouped as `oracle`) use Oracle from
-  `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and the real systems only: a service does not start while the address of a
-  system it needs is blank.
-- Liquibase updates the schema at every start and Hibernate only validates it. A changeset that is on `main` is never
-  edited; a change of the schema is a new changeset with a rollback.
+  and Beadle-GUI signs everybody in as one fixed user. `rd`, `qc` and `prod` (grouped as `oracle`; Beadle-GUI has
+  `cte` as well) use Oracle from `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and the real systems only: a service does not
+  start while the address of a system it needs is blank.
+- Liquibase updates the schema at every start and Hibernate only validates it. Beadle-GUI on Oracle is the exception:
+  there Liquibase is switched off, its changesets are run on the schema (`DB_SCHEMA`) before the version that needs
+  them is deployed, and Hibernate still validates. A changeset that is on `main` is never edited; a change of the
+  schema is a new changeset with a rollback.
 - Hexagonal packages: `domain`, `application` (`port/in`, `port/out`), `adapter/in/web`, `adapter/in/schedule`,
   `adapter/out/<system>`, `adapter/out/persistence`, `config`. ArchUnit's `ArchitectureSpec` keeps them apart. Base
   packages `com.bbh.itss.beadle` (Beadle-GUI), `com.bbh.itss.beadle.internal`, `com.bbh.itss.beadle.protech`;
   configuration prefix `beadle.`.
 - Names:
-  - BBH's ServiceNow instance is **ProTech** in code, configuration, documentation and the interface. The word
-    ServiceNow appears only where its REST API is meant.
+  - BBH's ServiceNow instance is **ProTech** in code, configuration and documentation. The word ServiceNow appears
+    only where its REST API is meant, and in Beadle-GUI where the BEAD stories ask for it: as "Service Now" on the
+    buttons that send a change there ("Create change in Service Now", "Publish update to Service Now") and as
+    "ServiceNow" in the lead of the wizard's review step.
   - **CyberTrack** is the Cybersecurity team's Jira, where secure coding tickets are created. **Jira** alone is the
     delivery teams' Jira (versions, epics, stories). The two never share a package, a client or a configuration block.
   - **Business Service** is Beadle's grouping of products, one name everywhere: `businessServiceId`,
@@ -54,12 +58,13 @@ through running them together and deploying them.
 - Tests are Spock specifications. `test` holds the unit specs with a JaCoCo gate of 60% of lines. `smokeTest`,
   `regressionTest` and `performanceTest` cover only the key journeys, with a gate of 30% of lines for the three
   together (`jacocoSuitesReport`); smoke and performance take a few tens of seconds, regression at most 2 minutes.
-- Each repository ships a `Dockerfile` (UBI 9 OpenJDK 21, user 185, `/application/data`, `/application/logs`) and
-  `deploy/openshift/<app>/{base,overlays/{rd,qc,prod}}` (Kustomize). The three services of an environment run in one
-  OpenShift project, one pod each (`replicas: 1`), so their schedulers need no lock. Only Beadle-GUI has a Route; it
-  reaches the other two inside the project at `http://beadle-internal:8082` and `http://beadle-protech:8083`. The
-  secret `beadle-services` holds `BEADLE_SERVICE_TOKEN` for all three. `deploy/docker` in Beadle-GUI runs the three
-  together with Docker Compose for testing.
+- Each repository ships a `Dockerfile` (UBI 9 OpenJDK 21, user 185, `/application/data`, `/application/logs`).
+  Beadle-Internal and Beadle-ProTech deploy with `deploy/openshift/<app>/{base,overlays/{rd,qc,prod}}` (Kustomize);
+  Beadle-GUI deploys with BBH's Jenkins pipelines and the Kustomize base and overlays `r`, `q`, `c`, `p` of its
+  `infrastructure/openshift`. The three services of an environment run in one OpenShift project, one pod each
+  (`replicas: 1`), so their schedulers need no lock. Only Beadle-GUI has a Route; it reaches the other two inside the
+  project at the addresses in `BEADLE_INTERNAL_URL` and `BEADLE_PROTECH_URL`. `BEADLE_SERVICE_TOKEN` is the same
+  secret value in all three. `deploy/docker` in Beadle-GUI runs the three together with Docker Compose for testing.
 - Commit messages follow standard conventional commit formatting.
 
 ## Calls between the services
@@ -102,7 +107,7 @@ Mirrors Beadle-GUI's `ProTechPort` and `ProTechLookupPort` one to one.
 | `POST /api/protech/changes/read` | `[Change, ...]` (the changes Beadle-GUI knows) | `{"CHG0001234": Change, ...}`, each as ProTech holds it now; a change ProTech does not have is left out |
 | `PUT /api/protech/changes/{number}` | a `Change` | `204` |
 | `POST /api/protech/changes/{number}/reminders` | `{"role": "BUSINESS" or null, "task": "CTASK0001234" or null}` | `["Rebecca Lawson", ...]`, the people reminded |
-| `GET /api/protech/lookups/{kind}?q=&limit=20` | | `[{"value": "...", "detail": "..."}]`; `kind` is one of `users`, `business-services`, `assignment-groups`, `releases`, `configuration-items`, `incidents`, `problems`, `clients` |
+| `GET /api/protech/lookups/{kind}?q=&limit=20` | | `[{"value": "...", "detail": "..."}]`; `kind` is one of `users`, `business-services`, `assignment-groups`, `releases`, `configuration-items`, `incidents`, `problems`, `clients`, `ai-generated-code` |
 | `POST /api/protech/webhook` | `{"number": "CHG0001234"}` | `202`; for ProTech, see below |
 
 `Change` and `ChangeTask` are the Jackson JSON of Beadle-GUI's records `ProductionChange` and `ChangeTask`
@@ -114,6 +119,13 @@ and `ChangeUpdate.businessServiceName`. Beadle-ProTech keeps its own copy of the
 both repositories and this file together. Which ProTech table and field holds each one is in Beadle-ProTech's
 `docs/PROTECH-MAPPING.md`, and each is a property under `beadle.protech.fields.*` (for example
 `beadle.protech.fields.change.business-service`, default `u_department`).
+
+Two fields of `ChangeTemplate` came with BBH's change process: `aiGeneratedCode`, one of the values of the lookup
+`ai-generated-code` (the choices of that field in ProTech, such as `Yes - less than 50%`; no `detail`), and
+`privilegedAccess.actionDetails`, free text that is kept only while `privilegedAccess.required` is true. Both are
+written to ProTech when a change is created or updated and read back. `template.downtimeDuration` (hours, in quarters)
+is Beadle-GUI's own: Beadle-ProTech ignores it and does not hand it back, and Beadle-GUI keeps its stored value when
+it reads a change.
 
 Every change created or read is followed until it is closed. Beadle-ProTech asks ProTech what moved every
 `beadle.protech.poll` (default `PT1M`); the webhook makes it look at one change at once. ProTech calls the webhook from
@@ -133,6 +145,7 @@ longer than 64 bytes. A callback that is not accepted is sent again at the next 
 | Method and path | Body | Answer |
 |---|---|---|
 | `GET /api/internal/status` | | `{"jira": {"connected": false, "mode": "demo"}, "cyberTrack": {...}, "confluence": {...}, "qtest": {...}}` |
+| `GET /api/internal/jira/projects` | | `[{"key": "CERT", "name": "CertScanner"}]`, every project the service account sees, by key |
 | `GET /api/internal/jira/projects/{key}/versions` | | `[{"name": "1.4.0", "released": false, "releaseDate": "2026-11-01" or null}]` |
 | `GET /api/internal/jira/projects/{key}/epics?fixVersion=` | | `[{"key": "CERT-12", "summary": "...", "status": "In Progress", "epicKey": null, "updated": "2026-10-01"}]` |
 | `GET /api/internal/jira/projects/{key}/stories?fixVersion=&epicKeys=CERT-12,CERT-13` | | the same issues, with `epicKey` set |
@@ -165,15 +178,15 @@ Beadle-GUI is the system of record and the only place with an audit trail of use
 keep their own call logs (`BEADLE_INTERNAL_CALL_LOG`, `BEADLE_PROTECH_CALL_LOG`).
 
 Table `BEADLE_ACTION_HISTORY`: `ID`, `AT` (UTC), `USER_NAME`, `ACTION`, `OBJECT_TYPE`, `OBJECT_ID`, `OBJECT_KEY` (the
-CHG, CTASK, product code or ticket key a person searches for), `DETAILS` (CLOB, the request as JSON with its
+CHG, CTASK, product name or ticket key a person searches for), `DETAILS` (CLOB, the request as JSON with its
 secrets masked; above 256 KB `{"truncated": true, "bytes": n, ...}`), `OUTCOME` (`SUCCESS` or `FAILURE`), `MESSAGE` (the error on failure), `CORRELATION_ID`,
 `DURATION_MS`. Rows are only inserted. Indexes on `AT`, `USER_NAME`, `ACTION`, `OBJECT_KEY`.
 
 Every use case that changes something, in Beadle or in another system, records exactly one row, in its transaction
 when it has one, and a `FAILURE` row when it throws or its request is refused before it runs (a field problem, a
 missing CSRF token of a signed-in user, a callback with the service token but a correlation id that is too long). A
-caller who proved nothing, without a session or the service token, or whose sign-in at Ping failed, is only logged,
-and a sign-out is recorded only for a signed-in user. Actions: `CHANGE_PREVIEWED`, `CHANGE_CREATED`, `CHANGE_EDITED`,
+caller who proved nothing, without a session or the service token, or whose sign-in failed, is only logged, and a
+sign-out is recorded only for a signed-in user. Actions: `CHANGE_PREVIEWED`, `CHANGE_CREATED`, `CHANGE_EDITED`,
 `CHANGE_TASKS_CREATED`, `SECURE_CODING_TICKET_CREATED`, `REMINDER_SENT`, `CHANGE_SYNCED`, `PRODUCT_CREATED`,
 `PRODUCT_UPDATED`, `PRODUCT_DELETED`, `CHANGE_PROFILE_UPDATED`, `BUSINESS_SERVICE_CREATED`, `BUSINESS_SERVICE_RENAMED`,
 `BUSINESS_SERVICE_DELETED`, `USER_SIGNED_IN` (the first API call of a session), `USER_SIGNED_OUT`, `CALLBACK_PROTECH`,
@@ -187,12 +200,22 @@ and `CHANGE_SYNCED` (opening a change pulled a newer state from ProTech).
 
 ## Signing in to Beadle-GUI
 
-Users sign in with Ping (OpenID Connect) through Spring Security's OAuth2 login: registration `ping`, client id and
-secret from `PING_CLIENT_ID` and `PING_CLIENT_SECRET`, issuer from `PING_ISSUER_URI`, scopes `openid profile email`.
-The user's name is the ID token's `name` (then `preferred_username`, then `sub`). Profile `local` has no Ping
-(`beadle.auth.mode=local`) and signs everybody in as `beadle.auth.user` (`BEADLE_SIGNED_IN_USER`, default
-`Mateusz Matan`); `rd`, `qc` and `prod` use `oidc` and refuse to start in `local`. `/api/**` needs a session, except `/api/callbacks/**` (service token) and
-`/actuator/health`. The Angular app sends the browser to `/oauth2/authorization/ping` when an API call answers
-`401`. `GET /api/me` answers `{"name": "...", "email": "..." or null}` and `POST /logout` ends the session. The
-user's name goes into every audit row and into `X-Beadle-User` of every call to Internal and ProTech; the external
-systems never see it.
+Users sign in with BBH's sign-on. Beadle-GUI uses the BBH library `com.bbh.ta.platform:auth2-wrapper`
+(`@EnableAuth2Security`), which checks the session of a request with AuthServices (`auth2.authService.url`,
+`AUTH_SERVICE_URL`) and gives Beadle the user with the permissions of the product `BDLE` (`auth2.properties.productId`).
+Profile `local` signs everybody in as the mock user of `application.yml` (`auth2.noAuth`, default `John Mikalis` with
+`BEADLE_ADMIN`). `/api/**` needs a session, except `/api/callbacks/**` (service token) and `/actuator/health`; without
+one it answers `401`.
+
+The permissions are Beadle's roles, checked on its use cases; what a role does not allow answers `403`:
+
+| Role | May |
+|---|---|
+| `BEADLE_ADMIN` | everything, with the business services, the products and their change templates, and the Action History |
+| `BEADLE_USER` | read, create and edit changes with their tasks, secure coding ticket and reminders |
+| `BEADLE_AUDIT` | read the changes and the Action History |
+
+An administrator and an auditor see every business service; a user sees the products and the changes of the business
+service of their department. `GET /api/me` answers `{"name": "...", "email": "..." or null, "roles": ["BEADLE_USER"]}`
+and `POST /logout` ends the session. The user's name goes into every audit row and into `X-Beadle-User` of every call
+to Internal and ProTech; the external systems never see it.

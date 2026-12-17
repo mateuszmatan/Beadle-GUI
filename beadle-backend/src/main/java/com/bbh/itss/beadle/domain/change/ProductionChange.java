@@ -2,7 +2,6 @@ package com.bbh.itss.beadle.domain.change;
 
 import com.bbh.itss.beadle.domain.audit.ActionObject;
 import com.bbh.itss.beadle.domain.audit.AuditedObject;
-import com.bbh.itss.beadle.domain.change.ChangeTemplate.Planning;
 import com.bbh.itss.beadle.domain.shared.InvalidRequestException;
 import com.bbh.itss.beadle.domain.shared.ValidationProblems;
 import lombok.Builder;
@@ -36,7 +35,6 @@ import static com.bbh.itss.beadle.domain.shared.Text.bytes;
 import static java.time.Duration.ofMinutes;
 import static java.util.Objects.requireNonNullElse;
 import static java.util.function.Function.identity;
-import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toMap;
 import static org.apache.commons.lang3.ObjectUtils.getIfNull;
 import static org.apache.commons.lang3.StringUtils.isBlank;
@@ -56,7 +54,6 @@ public record ProductionChange(Long id, String number, Long productId, String pr
     public static final int SHORT_DESCRIPTION_MAX = 160;
     public static final int DESCRIPTION_MAX = 4000;
     public static final Duration APPLY_LIMIT = ofMinutes(1);
-    static final int SECTION_MAX = 300;
 
     private static final List<Edited> EDITED = List.of(
             new Edited("shortDescription", ProductionChange::shortDescription),
@@ -81,6 +78,7 @@ public record ProductionChange(Long id, String number, Long productId, String pr
             new Edited("template.problem", change -> change.template.problem()),
             new Edited("template.affectedClients", change -> change.template.affectedClients()),
             new Edited("template.usersAffected", change -> change.template.usersAffected()),
+            new Edited("template.aiGeneratedCode", change -> change.template.aiGeneratedCode()),
             new Edited("template.approvers", change -> change.template.approvers().withSupportApprover(null)),
             new Edited("template.downtime", change -> change.template.downtime()),
             new Edited("template.planning", change -> change.template.planning()),
@@ -100,15 +98,14 @@ public record ProductionChange(Long id, String number, Long productId, String pr
     }
 
     public static ProductionChange draft(ChangeProduct product, String openedBy, String fixVersion,
-                                         ChangeSchedule schedule, ChangeTemplate template, List<JiraIssue> epics,
-                                         List<JiraIssue> stories, String shortDescription, String description) {
+                                         ChangeSchedule schedule, ChangeTemplate template, String projectName,
+                                         List<JiraIssue> epics, List<JiraIssue> stories, String shortDescription,
+                                         String description) {
         ChangeTemplate released = template.releasedAs(fixVersion).openedBy(openedBy, product.businessServiceName())
                 .toBuilder().secureCodingTicket(null).build();
-        String summary = isBlank(shortDescription) ? shortDescriptionOf(product, fixVersion, epics)
-                : shortDescription.trim();
-        String text = isBlank(description)
-                ? descriptionOf(product, fixVersion, schedule, released, epics, stories)
-                : description.trim();
+        String summary = isBlank(shortDescription)
+                ? shortDescriptionOf(released.businessService(), projectName, fixVersion) : shortDescription.trim();
+        String text = isBlank(description) ? descriptionOf(epics, stories) : description.trim();
         return builder().productId(product.id()).productName(product.name())
                 .businessServiceId(product.businessServiceId()).businessServiceName(product.businessServiceName())
                 .openedBy(openedBy)
@@ -208,7 +205,7 @@ public record ProductionChange(Long id, String number, Long productId, String pr
         List<ChangeTask> synced = remindersKept(waiting ? tasksIn(remote) : remote.tasks);
         return toBuilder().shortDescription(values.shortDescription).description(values.description)
                 .schedule(values.schedule)
-                .template(template.edited(values.template).withSupportApprover(supportApproverIn(remote)))
+                .template(template.synced(values.template).withSupportApprover(supportApproverIn(remote)))
                 .tasks(synced).url(remote.url)
                 .state(remote.state == IMPLEMENTATION && !approved(synced) ? CTASK_APPROVAL : remote.state)
                 .workflow(remote.workflow).approvals(approvalsIn(remote)).update(checked).syncedAt(now)
@@ -287,38 +284,35 @@ public record ProductionChange(Long id, String number, Long productId, String pr
                 .equals(stored);
     }
 
-    static String shortDescriptionOf(ChangeProduct product, String fixVersion, List<JiraIssue> epics) {
-        String release = product.name() + " " + fixVersion;
-        String text = epics.isEmpty() ? release + " production release"
-                : release + ": " + epics.stream().map(JiraIssue::summary).collect(joining("; "));
+    /** {@code [Fund Accounting] FATM, Fix Version: August Release}; no brackets without a business service. */
+    static String shortDescriptionOf(String businessService, String projectName, String fixVersion) {
+        String text = (businessService == null ? "" : "[" + businessService + "] ") + projectName
+                + ", Fix Version: " + fixVersion;
         return abbreviateBytes(text, SHORT_DESCRIPTION_MAX);
     }
 
-    static String descriptionOf(ChangeProduct product, String fixVersion, ChangeSchedule schedule,
-                                ChangeTemplate template, List<JiraIssue> epics, List<JiraIssue> stories) {
-        String head = "Production release " + fixVersion + " of " + product.name()
-                + (product.businessServiceName() == null ? "" : " in " + product.businessServiceName()) + ".\n"
-                + schedule.text() + "\n\n"
-                + "Scope from Jira project " + template.jiraProjectKey() + ", FixVersion " + fixVersion + ":\n";
-        String tail = "\n" + detailsOf(template);
-        List<String> lines = new ArrayList<>();
-        for (JiraIssue epic : epics) {
-            lines.add(epic.line());
-            stories.stream().filter(story -> epic.key().equals(story.epicKey()))
-                    .map(story -> "- " + story.line()).forEach(lines::add);
+    /** The chosen epics, a blank line, then their chosen stories in the order of the epics, one issue a line. */
+    static String descriptionOf(List<JiraIssue> epics, List<JiraIssue> stories) {
+        List<String> lines = new ArrayList<>(epics.stream().map(JiraIssue::text).toList());
+        List<String> storyLines = epics.stream().flatMap(epic -> stories.stream()
+                .filter(story -> epic.key().equals(story.epicKey()))).map(JiraIssue::text).toList();
+        if (!storyLines.isEmpty()) {
+            lines.add("");
+            lines.addAll(storyLines);
         }
-        StringBuilder text = new StringBuilder(head);
-        int room = DESCRIPTION_MAX - bytes(head) - bytes(tail) - 60;
+        StringBuilder text = new StringBuilder();
+        int room = DESCRIPTION_MAX - 60;
         for (int index = 0; index < lines.size(); index++) {
             int size = bytes(lines.get(index)) + 1;
             if (room - size < 0) {
-                text.append("...and ").append(lines.size() - index).append(" more issues in Jira.\n");
+                long more = lines.subList(index, lines.size()).stream().filter(line -> !line.isEmpty()).count();
+                text.append("...and ").append(more).append(" more issues in Jira.\n");
                 break;
             }
             room -= size;
             text.append(lines.get(index)).append('\n');
         }
-        return abbreviateBytes(text.append(tail).toString().strip(), DESCRIPTION_MAX);
+        return text.toString().strip();
     }
 
     private List<ChangeTask> editedTasks(List<ChangeTask> requested, ValidationProblems problems) {
@@ -413,26 +407,6 @@ public record ProductionChange(Long id, String number, Long productId, String pr
                 .collect(toMap(ChangeTask::number, identity(), (first, second) -> first));
         return tasks.stream().map(task -> tracked.containsKey(task.number())
                 ? tracked.get(task.number()).editedTo(task) : task).toList();
-    }
-
-    private static String detailsOf(ChangeTemplate template) {
-        Planning planning = template.planning();
-        String risk = Stream.concat(Stream.of("Risk: " + template.risk()),
-                template.riskAssessment().lines().stream()).collect(joining("\n"));
-        return Stream.of(section("Test summary", planning.testSummary()),
-                        section("Implementation plan", planning.implementationPlan()),
-                        section("Validation plan", planning.validationPlan()),
-                        section("Backout plan", planning.backoutPlan()),
-                        section("First use plan", planning.firstUsePlan()),
-                        abbreviateBytes(template.privilegedAccess().text(), SECTION_MAX), risk,
-                        section("Users affected", template.usersAffected()),
-                        template.secureCodingTicket() == null ? null
-                                : "Secure coding ticket: " + template.secureCodingTicket())
-                .filter(Objects::nonNull).collect(joining("\n\n"));
-    }
-
-    private static String section(String title, String text) {
-        return text == null ? null : title + ":\n" + abbreviateBytes(text, SECTION_MAX);
     }
 
     private record Edited(String path, Function<ProductionChange, Object> value) {

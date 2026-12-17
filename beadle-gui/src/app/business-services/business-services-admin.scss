@@ -49,9 +49,15 @@
   color: var(--beadle-navy);
 }
 
-.actions {
+/* The span around Delete is a flex row too: on a text line its button would sit below Rename. */
+.actions,
+.delete {
   display: flex;
-  justify-content: flex-end;
-  width: 100%;
-  white-space: nowrap;
+  align-items: center;
+}
+
+/* The label of Rename starts where the label of the column does. */
+.actions > .btn {
+  padding-left: 0;
+  border-left: 0;
 }

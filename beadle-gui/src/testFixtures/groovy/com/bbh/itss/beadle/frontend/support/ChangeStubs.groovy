@@ -28,8 +28,8 @@ final class ChangeStubs {
 
     static final List<String> EDITABLE = ['requestedFor', 'requestedBy', 'businessService', 'assignmentGroup', 'category',
                                           'assignedTo', 'release', 'configurationItem', 'incident', 'directBusinessService',
-                                          'problem', 'affectedClients', 'usersAffected', 'approvers', 'downtime',
-                                          'planning', 'privilegedAccess', 'riskAssessment', 'secureCodingTicket']
+                                          'problem', 'affectedClients', 'usersAffected', 'aiGeneratedCode', 'approvers',
+                                          'downtime', 'planning', 'privilegedAccess', 'riskAssessment', 'secureCodingTicket']
 
     static final int MAX_LOOKUPS = 20
 
@@ -68,17 +68,24 @@ final class ChangeStubs {
             backoutPlan       : 'Redeploy the previous release from Nexus.',
             firstUsePlan      : 'The business owner confirms the first use of the release in production.']
 
+    static final String ACTION_DETAILS = 'Restart the scanner service after the installation.'
+
+    static final List<Map> JIRA_PROJECTS = [[key: 'CERT', name: 'CertScanner'], [key: 'PAYHUB', name: null]]
+
+    static final Map NO_PRIVILEGED_ACCESS = [required: false, users: [], actionDetails: null]
+
     static final Map CERT_TEMPLATE = withRisk([
             jiraProjectKey   : 'CERT', requestedFor: null, requestedBy: null, businessService: null,
             assignmentGroup  : 'Technology Architecture', category: 'Application', assignedTo: null, type: 'STANDARD',
             release          : null, configurationItem: 'CertScanner', incident: null,
             directBusinessService: 'Certificate Management', problem: null, affectedClients: null, usersAffected: null,
+            aiGeneratedCode  : null,
             approvers        : [businessApprover: 'Grace Turner', l1Manager: 'Olivia Bennett', l2Manager: 'James Carter',
                                 supportApprover : 'Jane Smith'],
-            downtime         : false,
+            downtime         : false, downtimeDuration: null,
             timing           : [installationStart: '18:00', installationHours: 2, validationHours: 1],
             planning         : PLANNING,
-            privilegedAccess : [required: false, users: []],
+            privilegedAccess : NO_PRIVILEGED_ACCESS,
             riskAssessment   : [bbhWorkgroups: 'Single', changeComplexity: 'Simple', bbhUsers: '5-25',
                                 validationComplexity: 'Simple', bbhApplications: 'Single',
                                 backoutTesting: 'Less than 30 minutes', clientsOutsideBbh: 'No clients',
@@ -149,6 +156,7 @@ final class ChangeStubs {
             profiles[ids[0] as int] = saved
             [productId: ids[0] as int, productName: product(ids[0]).name, updatedAt: '2026-10-07T09:00:00Z'] + saved
         }
+        api.get('/api/products/jira/projects') { JIRA_PROJECTS }
         api.get('/api/products/(\\d+)/jira/versions') { RecordedRequest request, List<String> ids ->
             def project = projectOf(request, ids[0])
             [[name: "$project 4.2".toString(), released: false, releaseDate: RELEASE_DATE],
@@ -197,11 +205,11 @@ final class ChangeStubs {
                   assignmentGroup   : product.ownerTeam ?: "$product.name Support", category: 'Application',
                   assignedTo        : null, type: 'STANDARD', release: null, configurationItem: product.name,
                   incident          : null, directBusinessService: null, problem: null, affectedClients: null,
-                  usersAffected     : null,
+                  usersAffected     : null, aiGeneratedCode: null,
                   approvers         : [businessApprover: null, l1Manager: null, l2Manager: null, supportApprover: null],
-                  downtime          : false,
+                  downtime          : false, downtimeDuration: null,
                   timing            : [installationStart: '18:00', installationHours: 2, validationHours: 1],
-                  planning          : PLANNING, privilegedAccess: [required: false, users: []],
+                  planning          : PLANNING, privilegedAccess: NO_PRIVILEGED_ACCESS,
                   riskAssessment    : (OPTIONS.risk as Map<String, List>).collectEntries { question, answers ->
                       [question, answers.first()]
                   },
@@ -287,19 +295,20 @@ final class ChangeStubs {
         def epics = issues.findAll { it.key in asked.epicKeys }
         def stories = issues.findAll { it.key in asked.storyKeys }
         def businessService = businessServiceName(product.businessServiceId)
-        [id              : null, number: null, productId: product.id, productCode: product.code, productName: product.name,
+        def requesting = template.businessService ?: businessService
+        def project = JIRA_PROJECTS.find { it.key == template.jiraProjectKey }?.name ?: template.jiraProjectKey
+        [id              : null, number: null, productId: product.id, productName: product.name,
          businessServiceId    : product.businessServiceId, businessServiceName: businessService,
          fixVersion      : asked.fixVersion, schedule: asked.schedule,
-         shortDescription: "$product.name $asked.fixVersion: ${epics*.summary.join('; ')}".toString(),
-         description     : "Production release of $product.name ($product.code), Fix Version $asked.fixVersion.\n\nEpics:\n"
-                 + epics.collect { "$it.key $it.summary ($it.status)" }.join('\n') + '\n\nStories:\n'
-                 + stories.collect { "$it.key $it.summary" }.join('\n'),
+         shortDescription: "[$requesting] $project, Fix Version: $asked.fixVersion".toString(),
+         description     : [epics, stories].findAll()
+                 .collect { group -> group.collect { "$it.key $it.summary" }.join('\n') }.join('\n\n'),
          template        : withRisk(template + [secureCodingTicket: null,
                                                 release     : template.release ?: asked.fixVersion,
                                                 requestedFor: template.requestedFor ?: SIGNED_IN_USER,
                                                 requestedBy : template.requestedBy ?: SIGNED_IN_USER,
                                                 assignedTo  : template.assignedTo ?: SIGNED_IN_USER,
-                                                businessService  : template.businessService ?: businessService]),
+                                                businessService  : requesting]),
          epicKeys        : asked.epicKeys, storyKeys: asked.storyKeys,
          tasks           : [],
          url             : null, state: 'DRAFT', workflow: [], approvals: [], syncedAt: null, syncProblem: null, update: null,

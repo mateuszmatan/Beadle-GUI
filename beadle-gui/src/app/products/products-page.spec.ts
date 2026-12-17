@@ -214,6 +214,8 @@ describe('ProductsPage', () => {
 
     const addToFund = buttonOf(card('Fund Services'), 'Add product template');
     expect(addToFund.getAttribute('aria-label')).toBe('Add product to Fund Services');
+    expect(addToFund.type).toBe('button');
+    expect([...addToFund.classList]).toEqual(['btn', 'btn-primary']);
     addToFund.click();
     expect(open.mock.calls[0][1]?.data).toMatchObject({ businessServiceId: 5 });
     await fixture.whenStable();

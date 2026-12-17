@@ -64,6 +64,7 @@ export interface PrivilegedUser {
 export interface PrivilegedAccess {
   required: boolean;
   users: PrivilegedUser[];
+  actionDetails: string | null;
 }
 
 export interface RiskAssessment {
@@ -104,6 +105,7 @@ export interface ChangeTemplate {
   risk: string | null;
   affectedClients: string | null;
   usersAffected: string | null;
+  aiGeneratedCode: string | null;
   approvers: ChangeApprovers;
   downtime: boolean;
   downtimeDuration: number;
@@ -159,8 +161,9 @@ export interface JiraIssue {
   updated: string;
 }
 
-export interface JiraProject{
+export interface JiraProject {
   key: string;
+  name: string | null;
 }
 
 export interface ChangeSchedule {
@@ -218,7 +221,6 @@ export interface ProductionChange {
   id: number | null;
   number: string | null;
   productId: number | null;
-  productCode: string;
   productName: string;
   businessServiceId: number | null;
   businessServiceName: string | null;

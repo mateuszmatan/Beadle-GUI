@@ -29,7 +29,8 @@ export type LookupKind =
   | 'configuration-items'
   | 'incidents'
   | 'problems'
-  | 'clients';
+  | 'clients'
+  | 'ai-generated-code';
 
 export type UserRole =
   | 'BEADLE_AUDIT'

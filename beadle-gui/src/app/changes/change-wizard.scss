@@ -219,8 +219,15 @@
   margin-bottom: 0;
 }
 
-.scope {
-  margin: 0;
+.review-texts {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--beadle-border);
+
+  dd {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
 }
 
 .review-list {

@@ -10,10 +10,12 @@ import {
   ChangeUpdate,
   JiraIssue,
   JiraVersion,
+  PrivilegedAccess,
   ProductionChange,
   Reminder,
   TaskDetails,
 } from '../changes/change-api';
+import { LookupItem } from '../core/models';
 import OPTIONS from '../../testFixtures/resources/com/bbh/itss/beadle/frontend/api/change-options.json';
 
 /** The answer lists of GET /api/changes/options: the file the browser suites answer with too. */
@@ -21,7 +23,23 @@ export function changeOptions(): ChangeOptions {
   return structuredClone(OPTIONS) as ChangeOptions;
 }
 
-export function changeTemplate(overrides: Partial<ChangeTemplate> = {}): ChangeTemplate {
+/** The answer of GET /api/lookups/ai-generated-code: the choices ProTech lists for AI generated code. */
+export function aiGeneratedCodes(): LookupItem[] {
+  return ['No', 'Yes - less than 50%', 'Yes - 50% or more'].map((value) => ({
+    value,
+    detail: null,
+  }));
+}
+
+type TemplateOverrides = Partial<Omit<ChangeTemplate, 'privilegedAccess'>> & {
+  privilegedAccess?: Partial<PrivilegedAccess>;
+};
+
+/** A change template; its privileged access names only what differs from none, such as the users. */
+export function changeTemplate({
+  privilegedAccess,
+  ...overrides
+}: TemplateOverrides = {}): ChangeTemplate {
   return {
     jiraProjectKey: 'CERT',
     requestedFor: null,
@@ -39,6 +57,7 @@ export function changeTemplate(overrides: Partial<ChangeTemplate> = {}): ChangeT
     risk: null,
     affectedClients: null,
     usersAffected: null,
+    aiGeneratedCode: null,
     approvers: {
       businessApprover: null,
       l1Manager: 'Olivia Bennett',
@@ -54,7 +73,7 @@ export function changeTemplate(overrides: Partial<ChangeTemplate> = {}): ChangeT
       backoutPlan: 'Redeploy the previous release.',
       firstUsePlan: 'The business owner confirms the first use.',
     },
-    privilegedAccess: { required: false, users: [] },
+    privilegedAccess: { required: false, users: [], actionDetails: null, ...privilegedAccess },
     riskAssessment: {
       bbhWorkgroups: 'Single',
       changeComplexity: 'Simple',
@@ -194,7 +213,6 @@ export function productionChange(overrides: Partial<ProductionChange> = {}): Pro
     id: 7,
     number: 'CHG0012345',
     productId: 1,
-    productCode: 'CERT',
     productName: 'CertScanner',
     businessServiceId: 3,
     businessServiceName: 'Corporate Technology',

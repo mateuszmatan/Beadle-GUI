@@ -21,7 +21,7 @@ import { ProductionChange } from './change-api';
 import { ChangeDetail, MAX_POLLS, POLL_INTERVAL, updateText } from './change-detail';
 import { momentText } from './change-model';
 import { localInput } from './change-schedule-model';
-import { ChangeSummary } from './change-summary';
+import { ChangeSummary, SummaryLayout } from './change-summary';
 import { PublishedChange } from './published-change';
 import {signal} from '@angular/core';
 import {SignedInUser} from '../core/models';
@@ -128,10 +128,12 @@ describe('ChangeDetail', () => {
           release: 'CERT 4.2',
           incident: 'INC0012345',
           risk: 'Moderate',
+          aiGeneratedCode: 'Yes - less than 50%',
           downtime: true,
           privilegedAccess: {
             required: true,
             users: [{ user: 'Jane Smith', account: 'adm_jsmith' }],
+            actionDetails: 'Restart the scanner.\nCheck its log.',
           },
           secureCodingTicket: 'SEC-12',
         }),
@@ -218,12 +220,13 @@ describe('ChangeDetail', () => {
       'Incident: INC0012345',
       'Direct business service: not set',
       'Problem: not set',
+      'AI generated code: Yes - less than 50%',
       'Risk: Moderate',
       'Affected clients: not set',
       'Users affected: not set',
     ]);
     expect(rows('What it delivers')).toEqual([
-      'Product: CertScanner (CERT)',
+      'Product: CertScanner',
       'Business service of the product: Corporate Technology',
       'Fix Version: CERT 4.2',
       'Jira project: CERT',
@@ -259,7 +262,13 @@ describe('ChangeDetail', () => {
       'Artifact link: https://jenkins.bbh.com/job/CERT/job/cert-release/',
       'QC application link: https://cert.qc.bbh.com',
     ]);
-    expect(rows('Privileged access')).toEqual(['Jane Smith: adm_jsmith']);
+    expect(rows('Privileged access')).toEqual([
+      'Jane Smith: adm_jsmith',
+      'Action details: Restart the scanner. Check its log.',
+    ]);
+    expect(block('Privileged access')!.querySelector('dd:last-child')?.textContent).toBe(
+      'Restart the scanner.\nCheck its log.',
+    );
     expect(rows('Risk assessment')).toContain('Number of BBH users impacted: 5-25');
     expect(
       [...block('Planning')!.querySelectorAll('h4')].map(
@@ -539,14 +548,18 @@ describe('ChangeDetail', () => {
 });
 
 describe('ChangeSummary', () => {
-  const render = (change: ProductionChange) => {
+  let page: HTMLElement;
+
+  const render = (change: ProductionChange, layout: SummaryLayout) => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     const fixture = TestBed.createComponent(ChangeSummary);
     fixture.componentRef.setInput('change', change);
+    fixture.componentRef.setInput('layout', layout);
     fixture.detectChanges();
-    const blocks = [...(fixture.nativeElement as HTMLElement).querySelectorAll('section')];
+    page = fixture.nativeElement;
+    const blocks = [...page.querySelectorAll('section')];
     return (title: string) =>
       [
         ...blocks
@@ -560,7 +573,7 @@ describe('ChangeSummary', () => {
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     const fixture = TestBed.createComponent(ChangeSummary);
-    const titles = (layout: 'key' | 'details') => {
+    const titles = (layout: SummaryLayout) => {
       fixture.componentRef.setInput('layout', layout);
       fixture.detectChanges();
       return [...(fixture.nativeElement as HTMLElement).querySelectorAll('h3')].map(text);
@@ -575,10 +588,19 @@ describe('ChangeSummary', () => {
       'Secure coding',
       'Planning',
     ]);
+    expect(titles('review')).toEqual([
+      'Request details',
+      'Jira',
+      'Schedule',
+      'Approval and notification',
+      'Risk assessment',
+      'Privileged access',
+      'Planning',
+    ]);
   });
 
   it('says when no privileged access or downtime is needed', () => {
-    const rows = render(productionChange());
+    const rows = render(productionChange(), 'review');
 
     expect(rows('Privileged access')).toEqual(['Needed: No']);
     expect(rows('Schedule')).toContain('Downtime: No');
@@ -586,17 +608,66 @@ describe('ChangeSummary', () => {
 
   it('shows the approval of each state and a downtime without its window', () => {
     const approval = (state: ProductionChange['state']) =>
-      render(productionChange({ state, number: null }))('Request details').slice(0, 2);
+      render(productionChange({ state }), 'details')('Request details').slice(0, 2);
 
-    expect(approval('DRAFT')).toEqual([
-      'Change number: Given by ProTech when created',
-      'Approval: Not Approved',
-    ]);
+    expect(approval('DRAFT')).toEqual(['Change number: CHG0012345', 'Approval: Not Approved']);
     TestBed.resetTestingModule();
     expect(approval('IMPLEMENTATION')[1]).toBe('Approval: Approved');
     TestBed.resetTestingModule();
     expect(
-      render(productionChange({ template: changeTemplate({ downtime: true }) }))('Schedule'),
+      render(productionChange({ template: changeTemplate({ downtime: true }) }), 'key')(
+        'When it installs',
+      ),
     ).toContain('Downtime: Yes');
+  });
+
+  it('reviews a new change without what ProTech gives it, the product and the notes', () => {
+    const rows = render(
+      productionChange({
+        id: null,
+        number: null,
+        state: 'DRAFT',
+        template: changeTemplate({
+          incident: 'INC0012345',
+          directBusinessService: 'Certificates',
+          risk: 'Moderate',
+          aiGeneratedCode: 'No',
+          privilegedAccess: {
+            required: true,
+            users: [{ user: 'Jane Smith', account: 'adm_jsmith' }],
+          },
+        }),
+      }),
+      'review',
+    );
+
+    expect(rows('Request details')).toEqual([
+      'Opened by: Mateusz Matan',
+      'Requested for: not set',
+      'Requested by: not set',
+      'Business service: not set',
+      'Assignment group: Technology Architecture',
+      'Category: Application',
+      'Assigned to: not set',
+      'Type: STANDARD',
+      'Release: not set',
+      'Affected CI: CertScanner',
+      'Problem: not set',
+      'AI generated code: No',
+      'Affected clients: not set',
+      'Users affected: not set',
+    ]);
+    expect(rows('Jira')).toEqual([
+      'Fix Version: CERT 4.2',
+      'Jira project: CERT',
+      'Epics: CERT-1',
+      'Stories: CERT-2',
+    ]);
+    expect(rows('Approval and notification')).toHaveLength(3);
+    expect(rows('Privileged access')).toEqual([
+      'Jane Smith: adm_jsmith',
+      'Action details: not set',
+    ]);
+    expect(page.querySelector('.note')).toBeNull();
   });
 });

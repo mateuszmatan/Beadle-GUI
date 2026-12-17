@@ -25,6 +25,7 @@ import com.bbh.itss.beadle.domain.change.ChangeTemplate
 import com.bbh.itss.beadle.domain.change.ChangeTemplate.PrivilegedAccess
 import com.bbh.itss.beadle.domain.change.ChangeTemplate.Timing
 import com.bbh.itss.beadle.domain.change.ChangeUpdate
+import com.bbh.itss.beadle.domain.change.JiraProject
 import com.bbh.itss.beadle.domain.change.JiraVersion
 import com.bbh.itss.beadle.domain.change.ProductionChange
 import com.bbh.itss.beadle.domain.change.Reminder
@@ -106,6 +107,7 @@ class ProductionChangeServiceSpec extends Specification {
         jira.versions('CERT') >> [new JiraVersion(FIX_VERSION, false, LocalDate.parse('2026-10-20')),
                                   new JiraVersion('CERT 4.1', true, LocalDate.parse('2026-09-01'))]
         jira.versions(_) >> []
+        jira.projects() >> [new JiraProject('CERT', 'Certificates'), new JiraProject('PAY', null)]
         jira.epics('CERT', _) >> { project, version -> version == FIX_VERSION ? ISSUES.take(2) : [] }
         jira.stories('CERT', _, _) >> { project, version, Collection epics ->
             version == FIX_VERSION ? ISSUES.drop(2).findAll { it.epicKey() in epics } : []
@@ -147,7 +149,8 @@ class ProductionChangeServiceSpec extends Specification {
 
         then:
         draft == ProductionChange.draft(certScanner, 'Mateusz Matan', FIX_VERSION, schedule(), template(),
-                ISSUES.take(2), ISSUES.drop(2), null, null)
+                'Certificates', ISSUES.take(2), ISSUES.drop(2), null, null)
+        draft.shortDescription() == '[Corporate Technology] Certificates, Fix Version: CERT 4.2'
         draft.businessServiceId() == 3L
         draft.openedBy() == 'Mateusz Matan'
         [draft.template().requestedFor(), draft.template().requestedBy(), draft.template().assignedTo(),
@@ -174,9 +177,17 @@ class ProductionChangeServiceSpec extends Specification {
         preview.businessServiceName() == 'Custody'
         preview.fixVersion() == 'PAY 1.0'
         preview.template() == payHub.releasedAs('PAY 1.0').openedBy('Mateusz Matan', 'Custody')
-        preview.shortDescription() == 'PayHub PAY 1.0: Instant payments'
-        preview.description().startsWith('Production release PAY 1.0 of PayHub in Custody.')
-        !preview.description().contains('Change tasks')
+        preview.shortDescription() == '[Custody] PAY, Fix Version: PAY 1.0'
+        preview.description() == 'PAY-1 Instant payments'
+    }
+
+    def "a Jira project the list of projects does not hold goes by its key in the short description"() {
+        given:
+        jira.epics('ARCH', 'ARCH 2.0') >> [epic('ARCH-1', 'Archive')]
+
+        expect:
+        service.preview(command(template: template(jiraProjectKey: 'ARCH'), epicKeys: ['ARCH-1'], storyKeys: [],
+                fixVersion: 'ARCH 2.0')).shortDescription() == '[Corporate Technology] ARCH, Fix Version: ARCH 2.0'
     }
 
     def "a change of a product outside every business service is refused on the product when it is #action"() {
@@ -205,6 +216,7 @@ class ProductionChangeServiceSpec extends Specification {
                 new CreatedChange('CHG0012345', changeUrl('CHG0012345'))
         1 * changes.save({ it.number() == 'CHG0012345' }) >> { ProductionChange change -> change }
         0 * proTech._
+        0 * jira.projects()
         created.number() == 'CHG0012345'
         created.tasks() == []
         created.businessServiceId() == 3L
@@ -307,8 +319,8 @@ class ProductionChangeServiceSpec extends Specification {
 
         then:
         preview.schedule() == UNPLANNED
-        preview.description().contains('Installation not planned yet, post-install validation not planned yet,' +
-                ' first usage not planned yet. No downtime.')
+        preview.shortDescription() == '[Corporate Technology] Certificates, Fix Version: CERT 4.2'
+        preview.description() == 'CERT-1 Expiry alerts\nCERT-5 Audit trail\n\nCERT-2 E-mail the owner\nCERT-6 Record it'
 
         when:
         service.create(unplanned)

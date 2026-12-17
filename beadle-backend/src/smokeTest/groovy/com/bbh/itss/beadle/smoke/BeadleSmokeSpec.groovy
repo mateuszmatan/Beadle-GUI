@@ -20,7 +20,8 @@ import static java.nio.charset.StandardCharsets.UTF_8
 class BeadleSmokeSpec extends Specification {
 
     static final List<String> LOOKUPS = ['users', 'business-services', 'assignment-groups', 'releases',
-                                         'configuration-items', 'incidents', 'problems', 'clients']
+                                         'configuration-items', 'incidents', 'problems', 'clients',
+                                         'ai-generated-code']
 
     @Shared
     ConfigurableApplicationContext started
@@ -81,7 +82,7 @@ class BeadleSmokeSpec extends Specification {
         !started || integrations.values().every()
     }
 
-    def "the wizard reads its options, a product's change template, its FixVersions and epics and one value per lookup"() {
+    def "the wizard reads its options, a product's change template, the Jira projects, its FixVersions and epics and one value per lookup"() {
         given:
         def product = api.get('/api/products').json[0]
 
@@ -92,8 +93,11 @@ class BeadleSmokeSpec extends Specification {
             api.get("/api/products/$product.id/jira/epics?fixVersion=${encode(version.name as String, UTF_8)}")
         }
         def lookups = LOOKUPS.collect { api.get("/api/lookups/$it") }
+        def projects = api.get('/api/products/jira/projects')
 
         then:
+        projects.status == 200
+        !started || projects.json.every { it.key && it.name }
         api.get('/api/changes/options').json.releaseManagement == 'Release Management'
         profile.status == 200
         !started || profile.json.version != null

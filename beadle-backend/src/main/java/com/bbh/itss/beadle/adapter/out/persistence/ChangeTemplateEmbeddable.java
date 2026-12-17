@@ -27,6 +27,7 @@ public record ChangeTemplateEmbeddable(
         String configurationItem,
         String affectedClients,
         String usersAffected,
+        @Column(name = "AI_GENERATED_CODE") String aiGeneratedCode,
         ApproversEmbeddable approvers,
         Boolean downtime,
         @Column(name = "DOWNTIME_DURATION", precision = 5, scale = 2) BigDecimal downtimeDuration,
@@ -48,7 +49,8 @@ public record ChangeTemplateEmbeddable(
 
     ChangeTemplate toDomain(List<PrivilegedUserEmbeddable> users) {
         return map(ChangeTemplate.class, new Stored(new PrivilegedAccess(privilegedAccess.required(),
-                users.stream().map(user -> map(user, PrivilegedUser.class)).toList())), this);
+                users.stream().map(user -> map(user, PrivilegedUser.class)).toList(),
+                privilegedAccess.actionDetails())), this);
     }
 
     private record Stored(PrivilegedAccess privilegedAccess) {
@@ -69,7 +71,8 @@ public record ChangeTemplateEmbeddable(
     }
 
     @Embeddable
-    public record PrivilegedAccessEmbeddable(@Column(name = "PRIVILEGED_ACCESS_REQUIRED") Boolean required) {
+    public record PrivilegedAccessEmbeddable(@Column(name = "PRIVILEGED_ACCESS_REQUIRED") Boolean required,
+                                             @Column(name = "ACTION_DETAILS") String actionDetails) {
     }
 
     @Embeddable
